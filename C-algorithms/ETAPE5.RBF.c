@@ -243,6 +243,7 @@ void RBF(int dataset_rows, int vector_dimensions, double dataset_array[dataset_r
     // STEP 4 : Effectuer les prédictions.
     double dot_proximity_to_centroids[K];
     printf("\nResultats :\n");
+    
     for (int i = 0; i < dataset_rows; i++){
         compute_dot_proximity_to_centroids(
             vector_dimensions,

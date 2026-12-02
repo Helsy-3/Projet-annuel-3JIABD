@@ -16,7 +16,7 @@ double centroids_array[K][dataset_columns]
 
 double noyau_rbf(double distance, double sigma);
 
-double calculer_dot_output(int K, double rbf_closeness[K], double weights[K]);
+double calculer_rbf_dot_output(int K, double rbf_closeness[K], double weights[K]);
 
 // Perceptron multi couche function
 int find_strongest_category_by_neurone_score(double *couche_sortie, int output_length);
