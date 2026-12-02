@@ -4,22 +4,16 @@
 #include <math.h>
 #include "utils.h"
 
-// ETAPE 1 : Centroides + Clusters
-
-// trouver les centroïdes
+// ETAPE 1 : trouver les centroïdes + clusters
 void find_centroids(int K, int dataset_rows, int vector_dimensions, double dataset_array[dataset_rows][vector_dimensions], double centroids_array[K][vector_dimensions]){
     int seen[dataset_rows];
-    
     for (int i = 0; i < dataset_rows; i++){
         seen[i] = -1; // Au départ, aucune ligne n'a été choisie.
     }
 
     for (int i = 0; i < K; i++){
-        // On choisit une ligne au hasard dans le dataset.
-
         int random_centroid;
         int is_already_selected;
-        
         do {
             random_centroid = rand() % dataset_rows;
             is_already_selected = 0;
@@ -80,10 +74,11 @@ void update_centroids(int K, int dataset_rows, int vector_dimensions, double dat
    Puis on convertit cette distance en Gamma : gamma = 1 / (2 * sigma * sigma).
 */
 double calculer_gamma(int K, int vector_dimensions, double centroids_array[K][vector_dimensions]){
-    
+
     // Il faut au moins deux centroïdes.
     if (K < 2)
         return -1.0;
+
     double distances_sum = 0.0;
 
     for (int current_centroid = 0; current_centroid < K; current_centroid++){
@@ -102,30 +97,25 @@ double calculer_gamma(int K, int vector_dimensions, double centroids_array[K][ve
             }
 
             double neighbor_distance = sqrt(distance_carre);
-
-            if (neighbor_distance < min_neighbor_distance)
-            {
+            if (neighbor_distance < min_neighbor_distance){
                 min_neighbor_distance = neighbor_distance;
             }
         }
-
         distances_sum += min_neighbor_distance;
     }
 
     // Distance moyenne entre les centroïdes et leurs voisins.
     double sigma = distances_sum / K;
-
     if (sigma <= 0.0)
         return -1.0;
-
     // Conversion de Sigma vers Gamma.
     double gamma = 1.0 / (2.0 * sigma * sigma);
-
     return gamma;
 }
 
 /* ETAPE 3 : Calculer la proximité d'un point par rapport à chaque centroïde avec RBF. */
 void compute_dot_proximity_to_centroids(int vector_dimensions, double dot[vector_dimensions], int K, double centroids_array[K][vector_dimensions], double gamma, double dot_proximity_to_centroids[K]){
+    
     for (int centroid = 0; centroid < K; centroid++){
         double distance_carre = 0.0;
 
@@ -135,17 +125,14 @@ void compute_dot_proximity_to_centroids(int vector_dimensions, double dot[vector
         }
 
         // Application de la fonction gaussienne du cours.
-        // gamma modifie la manière dont la distance influence le score de proximité.
         // si gamma est faible, le point est noté comme proche du centre malgré la distance.
         // si gamma est élevé, la proximité chute rapidement dès que le point s'éloigne du centroïde.
 
         dot_proximity_to_centroids[centroid] = noyau_rbf(distance_carre, gamma);
         // le score est compris entre 0 et 1.
-        // Score	Signification
-        // 1	    Le point est exactement au centre du centroïde.
         // 0,8	    Le point est très proche du centroïde.
         // 0,5	    Le point est à une distance intermédiaire.
-        // 0,1	    Le point est assez éloigné.
+        // 0,1	    Le point est assez éloigné du centroïde.
     }
 }
 
