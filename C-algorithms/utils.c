@@ -32,8 +32,8 @@ int find_closest_centroid(double *dot, int K, int dataset_columns, double centro
 return closest_centroid;
 }
 
-// rbf_distance renvoie une valeur de proximité, pas une valeur géométrique
-// Plus la distance est petite, plus la valeur de rbf_distance() est grande.
+// noyau_rbf renvoie une valeur de proximité, pas une valeur géométrique
+// Plus la distance est petite, plus la valeur renvoyée par noyau_rbf() est grande.
 
 // L'exponentielle de 30 et l'exponentielle de 10 sont deux nombres très grands, 
 // mais \(e^{30}\) est énormément plus grand que \(e^{10}\).

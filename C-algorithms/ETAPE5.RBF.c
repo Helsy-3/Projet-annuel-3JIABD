@@ -69,9 +69,15 @@ void update_centroids(int K, int dataset_rows, int vector_dimensions, double dat
     }
 }
 
-/* ETAPE 2 : Calculer Gamma.
-   On calcule la distance moyenne entre chaque centroïde et son voisin le plus proche.
-   Puis on convertit cette distance en Gamma : gamma = 1 / (2 * sigma * sigma).
+
+
+
+/* 
+ETAPE 2: La couche cachée
+
+2.1 Calculer Gamma.
+On calcule la distance moyenne entre chaque centroïde et son voisin le plus proche.
+Puis on convertit cette distance en Gamma : gamma = 1 / (2 * sigma * sigma).
 */
 double calculer_gamma(int K, int vector_dimensions, double centroids_array[K][vector_dimensions]){
 
@@ -113,7 +119,7 @@ double calculer_gamma(int K, int vector_dimensions, double centroids_array[K][ve
     return gamma;
 }
 
-/* ETAPE 3 : Calculer la proximité d'un point par rapport à chaque centroïde avec RBF. */
+
 void compute_dot_proximity_to_centroids(int vector_dimensions, double dot[vector_dimensions], int K, double centroids_array[K][vector_dimensions], double gamma, double dot_proximity_to_centroids[K]){
     
     for (int centroid = 0; centroid < K; centroid++){
@@ -137,7 +143,21 @@ void compute_dot_proximity_to_centroids(int vector_dimensions, double dot[vector
 }
 
 
-/* ETAPE 4 : Entrainer les poids rétro-activement */
+void hidden_layer(int K, int vector_dimensions, double point[vector_dimensions], double centroids[K][vector_dimensions], double gamma, double hidden_outputs[K]) {
+    compute_dot_proximity_to_centroids(
+        vector_dimensions,
+        point,
+        K,
+        centroids,
+        gamma,
+        hidden_outputs
+    );
+}
+
+
+
+
+/* ETAPE 3 : Entrainer les poids rétro-activement */
 void recursive_train_weights(int K, int dataset_length, int vector_dimensions, double dataset_array[dataset_length][vector_dimensions], double target_predictions[dataset_length], double centroids_array[K][vector_dimensions], double gamma, double weights[K], double learning_rate,int epochs){
     double dot_proximity_to_centroids[K];
 
@@ -173,78 +193,71 @@ void recursive_train_weights(int K, int dataset_length, int vector_dimensions, d
     }
 }
 
-void RBF(int dataset_rows, int vector_dimensions, double dataset_array[dataset_rows][vector_dimensions], double targets[dataset_rows],int cluster_size){
-    
-    // STEP 0 : Initialisation
+void RBF(int dataset_rows, int vector_dimensions, double dataset_array[dataset_rows][vector_dimensions], double targets[dataset_rows], int cluster_size) {
     size_t dataset_size = dataset_rows;
     int K = dataset_size / cluster_size;
-    size_t weight_nb = K;
-    double weights[weight_nb];
+    double weights[K];
     memset(weights, 0, sizeof(weights));
     double centroids_array[K][vector_dimensions];
     int clusters_array[K][dataset_rows];
     int cluster_sizes[K];
+    double hidden_outputs[K];
 
-    // STEP 1 : Trouver les centroïdes avec K-means / Lloyd.
+    // STEP 1
     find_centroids(K, dataset_rows, vector_dimensions, dataset_array, centroids_array);
     int max_iterations = 100;
-    for (int iteration = 0; iteration < max_iterations; iteration++){
-        assign_clusters(
-            K, dataset_rows, vector_dimensions,
-            dataset_array, centroids_array,
-            clusters_array, cluster_sizes
-        );
-        update_centroids(
-            K, dataset_rows, vector_dimensions,
-            dataset_array, clusters_array,
-            cluster_sizes, centroids_array
-        );
+    
+    for (int iteration = 0; iteration < max_iterations; iteration++) {
+        assign_clusters(K, dataset_rows, vector_dimensions, dataset_array, centroids_array, clusters_array, cluster_sizes);
+        update_centroids(K, dataset_rows, vector_dimensions, dataset_array, clusters_array, cluster_sizes, centroids_array);
     }
 
-    // STEP 2 : Calculer Gamma.
-    double gamma = calculer_gamma(
-        K, vector_dimensions, centroids_array
-    );
-    if (gamma <= 0.0){
+
+    // STEP 2 : Hidden layer
+
+    // 2.1 calculer gamma
+    double gamma = calculer_gamma(K, vector_dimensions, centroids_array);
+    if (gamma <= 0.0) {
         printf("Erreur : impossible de calculer Gamma.\n");
         return;
     }
     printf("Gamma = %f\n", gamma);
 
-    // STEP 3 : Apprentissage des poids.
-    double learning_rate = 0.01;
-    int epochs = 1000;
-    recursive_train_weights(
-        K,
-        dataset_rows,
-        vector_dimensions,
-        dataset_array,
-        targets,
-        centroids_array,
-        gamma,
-        weights,
-        learning_rate,
-        epochs
-    );
 
-    // STEP 4 : Effectuer les prédictions.
-    double dot_proximity_to_centroids[K];
-    printf("\nResultats :\n");
-    
-    for (int i = 0; i < dataset_rows; i++){
-        compute_dot_proximity_to_centroids(
+    // 2.2 Couche cachée AVANT entraînement
+    printf("\n--- Couche cachee AVANT entrainement ---\n");
+    for (int i = 0; i < dataset_rows; i++) {
+        hidden_layer(
+            K,
             vector_dimensions,
             dataset_array[i],
-            K,
             centroids_array,
             gamma,
-            dot_proximity_to_centroids
+            hidden_outputs
         );
+        printf("Point %d : ", i);
+        for (int j = 0; j < K; j++) {
+            printf("Neurone %d = %f | ", j, hidden_outputs[j]);
+        }
         double output = calculer_rbf_dot_output(
-            K,
-            dot_proximity_to_centroids,
-            weights
+            K, hidden_outputs, weights
         );
+        printf("Sortie finale = %f\n", output);
+    }
+
+
+    // STEP 3 : rétro-apprentissage des poids
+    printf("\n--- Entrainement des poids ---\n");
+    double learning_rate = 0.01;
+    int epochs = 1000;
+    recursive_train_weights(K, dataset_rows, vector_dimensions, dataset_array, targets, centroids_array, gamma, weights, learning_rate, epochs);
+
+    // STEP 4 : Prédictions APRES entraînement
+    printf("\n--- Resultats APRES entrainement ---\n");
+    for (int i = 0; i < dataset_rows; i++) {
+        hidden_layer(K, vector_dimensions, dataset_array[i], centroids_array, gamma, hidden_outputs);
+
+        double output = calculer_rbf_dot_output(K, hidden_outputs, weights);
         int prediction = (output >= 0.0) ? 1 : -1;
         printf("Point %d : cible = %f, prediction = %f, classe = %d\n", i, targets[i], output, prediction);
     }
