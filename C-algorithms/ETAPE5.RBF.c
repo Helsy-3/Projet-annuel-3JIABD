@@ -245,7 +245,6 @@ void RBF(int dataset_rows, int vector_dimensions, double dataset_array[dataset_r
         printf("Sortie finale = %f\n", output);
     }
 
-
     // STEP 3 : rétro-apprentissage des poids
     printf("\n--- Entrainement des poids ---\n");
     double learning_rate = 0.01;
@@ -256,7 +255,6 @@ void RBF(int dataset_rows, int vector_dimensions, double dataset_array[dataset_r
     printf("\n--- Resultats APRES entrainement ---\n");
     for (int i = 0; i < dataset_rows; i++) {
         hidden_layer(K, vector_dimensions, dataset_array[i], centroids_array, gamma, hidden_outputs);
-
         double output = calculer_rbf_dot_output(K, hidden_outputs, weights);
         int prediction = (output >= 0.0) ? 1 : -1;
         printf("Point %d : cible = %f, prediction = %f, classe = %d\n", i, targets[i], output, prediction);
