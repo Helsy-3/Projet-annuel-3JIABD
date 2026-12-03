@@ -69,9 +69,6 @@ void update_centroids(int K, int dataset_rows, int vector_dimensions, double dat
     }
 }
 
-
-
-
 /* 
 ETAPE 2: La couche cachée
 
@@ -153,8 +150,6 @@ void hidden_layer(int K, int vector_dimensions, double point[vector_dimensions],
         hidden_outputs
     );
 }
-
-
 
 
 /* ETAPE 3 : Entrainer les poids rétro-activement */
