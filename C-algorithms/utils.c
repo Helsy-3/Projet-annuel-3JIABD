@@ -34,10 +34,11 @@ return closest_centroid;
 
 // rbf_distance renvoie une valeur de proximité, pas une valeur géométrique
 // Plus la distance est petite, plus la valeur de rbf_distance() est grande.
-double noyau_rbf(double distance_carre, double gamma){
+
 // L'exponentielle de 30 et l'exponentielle de 10 sont deux nombres très grands, 
 // mais \(e^{30}\) est énormément plus grand que \(e^{10}\).
 // Rappel : \(e \approx 2{,}718\).
+double noyau_rbf(double distance_carre, double gamma){
     return exp(distance_carre * -gamma);
 }
 
@@ -52,7 +53,6 @@ double calculer_rbf_dot_output(int K, double dot_proximity_to_centroids[K], doub
     }
     return dot_output;
 }
-
 // Perceptron multi couche function
 // Trouver quel neurone de la couche de sortie a obtenu le score le plus élevé, 
 // afin de déterminer la classe prédite par ton PMC.
