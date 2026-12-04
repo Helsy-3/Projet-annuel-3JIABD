@@ -23,3 +23,13 @@ ressources-perso/
 
 *.exe
 *.dll
+# Secrets (cle API)
+.env
+
+# Dataset Kaggle brut (trop lourd pour git, chacun le telecharge)
+dataset-img/kaggle/
+dataset-img/*.npz
+kaggle.json
+
+# Modeles entraines/sauvegardes (generes par app/entrainer_modele.py, pas du code source)
+app/modeles/
