@@ -1,109 +1,117 @@
 #include <stdio.h>
 #include <string.h>
 
-// EXEMPLE
-//int X_data[3][2] = {{1, 1}, {2, 3}, {3, 3}};
-//int Y_pred[3] = {1, -1, -1};
 
-int entrainer_perceptron(double learning_rate, double *bias, int rep, int X_data_lignes, int X_data_colonnes, double X_data[X_data_lignes][X_data_colonnes], double Y_pred[])
-{
-    size_t dataset_size = X_data_lignes; // taille du dataset
-    size_t poids_nb = X_data_colonnes;
+double calculer_neurone_output(double *dot_vector, int vector_dimensions, double *weights_array, double *biais){
+    double neurone_output = 0.0;
+    for(int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++){
+            neurone_output += dot_vector[dot_dimension] * weights_array[dot_dimension];
+    }
+    neurone_output += *biais;
+    return neurone_output;
+}
 
-    // Dans le data set, chaque donnée est un vecteur avec des caractéristiques [1, 2, 3, 4]
-    // A chaque vecteur correspond un poids. Il y a autant de poids qu'il y a de caractéristiques par donnée du dataset.
 
-    // Il faut qu'il y ait autant de poids qu'il y a de caractéristiques pour une donnée.
-    // Exemple 1: une maison avec deux caractéristiques: la superficie et le nombre d'étages : 2 caractéristiques => donc il faut 2 poids.
-    // Exemple 2: une photo de bouteille avec 32 pixels : 32 caractéristiques => donc il faut 32 poids.
-
-    double poids[poids_nb];
-    memset(poids, 0, sizeof(poids)); // on initialise le tableau de poids à 0.
-    int total_errors = 0;
-
-    for (int i = 0; i < rep; i++) // on entraine le modèle autant de fois qu'il y a de répétitions
-    {
-        int total_errors = 0; // on ca comptabiliser le nombre d'erreurs à chaque fois en comparant Y_pred (le résultat attendu)
-                              // avec le résultat obtenu avec les poids initialisés à 0.
-
-        for (int i = 0; i < dataset_size; i++) // on veut itérer sur toutes les données du data_set
-        {
-            double linear_output = 0; // un seul neurone
-
-            for (int y = 0; y < poids_nb; y++)
-            {
-                linear_output += X_data[i][y] * poids[y]; // un seul neurone donc on aditionne chaque membre du vecteur et ça donne la sortie de l'unique neurone
+int train_basic_perceptron(
+    double *X, /* double : un nombre décimal (ex. 2.5, 0.75, -1.2). */
+    int *Y,
+    int dataset_length,
+    int vector_dimensions,
+    double learning_rate,
+    int epochs,
+    double *weights,
+    double *bias){
+    
+    for (int epoch = 0; epoch < epochs; epoch++){
+        int total_errors = 0;
+        
+        for (int dot = 0; dot < dataset_length; dot++){
+            int neurone_output = 0;          
+            for (int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++){
+                // on récupère un pointeur vers le début du point
+                int dot_vector = &X[dot * vector_dimensions];
+                neurone_output = calculer_neurone_output(dot_vector, vector_dimensions, weights, bias);
+            } 
+                
+            int dot_prediction = 0;
+            if(neurone_output >= 0){
+                dot_prediction = 1;
+            } else {
+                dot_prediction = -1;
             }
 
-            linear_output = linear_output + *bias; // sortie de l'unique neurone
-            
-            int pred = (linear_output >= 0) ? 1 : -1; // prediction du modèle
-            if (pred != Y_pred[i])
-                { // si la prédiction obtenue est différente de la prédiction attendue
-                    for(int y = 0; y < poids_nb ; y++){
-                    poids[y] += learning_rate * Y_pred[i] * X_data[i][y];
-                    }
-                    *bias += learning_rate * Y_pred[i];
-                    total_errors++;
+            if (dot_prediction != Y[dot]){
+                for (int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++){
+                    weights[dot_dimension] += learning_rate * Y[dot] * X[dot * vector_dimensions + dot_dimension];
                 }
-            
-        }
-    }
-    return total_errors;
-}
-
-// Cas de test : entraine le perceptron et ne renvoie que le nombre d'erreurs
-int run_perceptron(void)
-{
-    double poids[2];
-    double bias;
-    return entrainer_perceptron(poids, &bias);
-}
-
-// Entraine un perceptron sur des donnees envoyees depuis Python (vraies photos du dataset)
-// vecteurs : n_exemples * 12 valeurs a la suite (chaque exemple = 12 valeurs, une photo reduite en 2x2 pixels)
-// labels   : n_exemples valeurs, -1 ou 1
-int run_perceptron_dataset(
-    double *vecteurs,
-    int *labels,
-    int n_exemples,
-    int n_features,
-    double learning_rate,
-    int max_iter,
-    double *weights,
-    double *bias)
-{
-    for (int rep = 0; rep < max_iter; rep++)
-    {
-        int total_errors = 0;
-        for (int i = 0; i < n_exemples; i++)
-        {
-            double linear_output = *bias;
-            for (int j = 0; j < n_features; j++)
-                linear_output += vecteurs[i * n_features + j] * weights[j];
-            int pred = (linear_output >= 0) ? 1 : -1;
-
-            if (pred != labels[i])
-            {
-                for (int j = 0; j < n_features; j++)
-                    weights[j] += learning_rate * labels[i] * vecteurs[i * n_features + j];
-                *bias += learning_rate * labels[i];
-                total_errors++;
+            *bias += learning_rate * Y[dot];
+            total_errors++;
             }
         }
         if (total_errors == 0)
             break;
     }
 
-    int erreurs_finales = 0;
-    for (int i = 0; i < n_exemples; i++)
-    {
-        double sortie = *bias;
-        for (int j = 0; j < n_features; j++)
-            sortie += vecteurs[i * n_features + j] * weights[j];
-        int test_pred = (sortie >= 0) ? 1 : -1;
-        if (test_pred != labels[i])
-            erreurs_finales++;
+    // après l'entrainement, on veut savoir si le modèle est devenu performant
+    int post_training_errors = 0;
+    for (int dot = 0; dot < dataset_length; dot++){
+        double neurone_output = *bias;
+        for (int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++){
+            neurone_output += X[dot * vector_dimensions + dot_dimension] * weights[dot_dimension];
+        }
+
+            int dot_prediction = 0;
+            if(neurone_output >= 0){
+                dot_prediction = 1;
+            } else {
+                dot_prediction = -1;
+            }
+
+        if (dot_prediction != Y[dot]){
+            post_training_errors++;
+        }
+
     }
-    return erreurs_finales;
+    return post_training_errors;
+}
+
+// Sauvegarde les poids et le biais appris dans un fichier texte, pour les reutiliser plus tard
+// sans avoir a ré-entrainer (meme principe que svm_sauvegarder() dans ETAPE4.svm.c).
+int perceptron_sauvegarder(const char *chemin, double *weights, double bias, int n_features)
+{
+    FILE *f = fopen(chemin, "w");
+    if (f == NULL)
+        return -1;
+
+    fprintf(f, "%d %.17g\n", n_features, bias);
+    for (int j = 0; j < n_features; j++)
+        fprintf(f, "%.17g ", weights[j]);
+    fprintf(f, "\n");
+
+    fclose(f);
+    return 0;
+}
+
+int perceptron_charger(const char *chemin, double *weights, double *bias, int *n_features)
+{
+    FILE *f = fopen(chemin, "r");
+    if (f == NULL)
+        return -1;
+
+    if (fscanf(f, "%d %lf", n_features, bias) != 2)
+    {
+        fclose(f);
+        return -1;
+    }
+    for (int j = 0; j < *n_features; j++)
+    {
+        if (fscanf(f, "%lf", &weights[j]) != 1)
+        {
+            fclose(f);
+            return -1;
+        }
+    }
+
+    fclose(f);
+    return 0;
 }
