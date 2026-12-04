@@ -20,6 +20,9 @@ ressources-perso/
 # VSCode
 .vscode/
 
+
+*.exe
+*.dll
 # Secrets (cle API)
 .env
 
@@ -30,5 +33,3 @@ kaggle.json
 
 # Modeles entraines/sauvegardes (generes par app/entrainer_modele.py, pas du code source)
 app/modeles/
-*.exe
-*.dll
