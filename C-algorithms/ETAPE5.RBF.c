@@ -234,9 +234,7 @@ void RBF(int dataset_rows, int vector_dimensions, double dataset_array[dataset_r
         for (int j = 0; j < K; j++) {
             printf("Neurone %d = %f | ", j, hidden_outputs[j]);
         }
-        double output = calculer_rbf_dot_output(
-            K, hidden_outputs, weights
-        );
+        double output = calculer_rbf_dot_output(K, hidden_outputs, weights);
         printf("Sortie finale = %f\n", output);
     }
 
