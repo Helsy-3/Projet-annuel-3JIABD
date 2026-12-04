@@ -18,3 +18,7 @@ ressources-perso/
 
 # VSCode
 .vscode/
+
+dataset-img/kaggle/
+*.exe
+*.dll
