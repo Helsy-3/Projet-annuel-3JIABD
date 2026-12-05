@@ -269,6 +269,7 @@ erreur:
     free(neurones);
     return -1;
 }
+
 // BACK-PROPAGATION PHASE
 double calculer_derivee_partielle_loss_par_rapport_au_poids(double derivee_loss_par_rapport_sortie_neurone, double neurone_before)
 {
