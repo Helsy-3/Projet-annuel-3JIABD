@@ -92,6 +92,9 @@ void calculer_single_layer_output(int layer_before_length, int current_layer_len
             int poids_index = current_neurone_index * layer_before_length + neurone_before_index;
             current_neurone_output += neurone_layer_before[neurone_before_index] * before_layer_weight[poids_index];
         }
+        // Fonction d'activation tanh : sans elle, le réseau reste linéaire
+        // (une composition de couches linéaires est une seule couche linéaire).
+        current_neurone_output = tanh(current_neurone_output);
         current_layer_neurones[current_neurone_index] = current_neurone_output;
         if (output_layer != NULL)
             output_layer[current_neurone_index] = current_neurone_output;
@@ -342,13 +345,14 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array,
             goto erreur;
     }
     // Étape 2 : calculer l'erreur de sortie.
-    // Loss = 1/2 * (prediction - cible)^2.
-    // dLoss/dPrediction = prediction - cible.
+    // Loss = 1/2 * (prediction - cible)^2, avec prediction = tanh(somme).
+    // dLoss/dSomme = (prediction - cible) * (1 - prediction^2).
+    // Cibles dans la plage de tanh : +1 pour la bonne classe, -1 sinon.
     for (int neurone = 0; neurone < output_length; neurone++)
     {
-        double cible = (neurone == target_class) ? 1.0 : 0.0;
-        erreurs_by_layer[output_layer][neurone] =
-            neurones_by_layer_array[output_layer][neurone] - cible;
+        double cible = (neurone == target_class) ? 1.0 : -1.0;
+        double sortie = neurones_by_layer_array[output_layer][neurone];
+        erreurs_by_layer[output_layer][neurone] = (sortie - cible) * (1.0 - sortie * sortie);
     }
     // Étape 3 : propager les erreurs vers les couches cachées.
     for (int couche = nb_couches - 2; couche >= 1; couche--)
@@ -363,7 +367,9 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array,
                 int poids_index = next_neurone * current_layer_length + neurone;
                 erreur += weights[couche][poids_index] * erreurs_by_layer[couche + 1][next_neurone];
             }
-            erreurs_by_layer[couche][neurone] = erreur;
+            // Multiplier par la dérivée de tanh : 1 - h^2.
+            double h = neurones_by_layer_array[couche][neurone];
+            erreurs_by_layer[couche][neurone] = erreur * (1.0 - h * h);
         }
     }
     // Étape 4 : mettre à jour les poids et les biais.
