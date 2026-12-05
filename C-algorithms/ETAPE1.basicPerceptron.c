@@ -2,12 +2,12 @@
 #include <string.h>
 
 
-double calculer_neurone_output(double *dot_vector, int vector_dimensions, double *weights_array, double *biais){
+double calculer_neurone_output(double *dot_vector, int vector_dimensions, double *weights_array, double biais){
     double neurone_output = 0.0;
     for(int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++){
             neurone_output += dot_vector[dot_dimension] * weights_array[dot_dimension];
     }
-    neurone_output += *biais;
+    neurone_output += biais;
     return neurone_output;
 }
 
@@ -26,12 +26,8 @@ int train_basic_perceptron(
         int total_errors = 0;
         
         for (int dot = 0; dot < dataset_length; dot++){
-            int neurone_output = 0;          
-            for (int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++){
-                // on récupère un pointeur vers le début du point
-                int dot_vector = &X[dot * vector_dimensions];
-                neurone_output = calculer_neurone_output(dot_vector, vector_dimensions, weights, bias);
-            } 
+            double *dot_vector = &X[dot * vector_dimensions];
+            double neurone_output = calculer_neurone_output(dot_vector, vector_dimensions, weights, *bias);
                 
             int dot_prediction = 0;
             if(neurone_output >= 0){
@@ -55,10 +51,8 @@ int train_basic_perceptron(
     // après l'entrainement, on veut savoir si le modèle est devenu performant
     int post_training_errors = 0;
     for (int dot = 0; dot < dataset_length; dot++){
-        double neurone_output = *bias;
-        for (int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++){
-            neurone_output += X[dot * vector_dimensions + dot_dimension] * weights[dot_dimension];
-        }
+        double *dot_vector = &X[dot * vector_dimensions];
+        double neurone_output = calculer_neurone_output(dot_vector, vector_dimensions, weights, *bias);
 
             int dot_prediction = 0;
             if(neurone_output >= 0){

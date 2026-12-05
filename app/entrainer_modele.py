@@ -31,46 +31,33 @@ lib.svm_sauvegarder.argtypes = [ctypes.c_char_p, P_DOUBLE, P_DOUBLE, ctypes.c_in
                                 ctypes.c_int, ctypes.c_int, ctypes.c_double]
 lib.svm_sauvegarder.restype = ctypes.c_int
 
-NOMS_CLASSES = {0: "plastique", 1: "verre", 2: "metal"}
-
-
-def image_vers_vecteur(chemin, taille=(2, 2)):
-    img = Image.open(chemin).convert("RGB")
-    img = img.resize(taille)
-    return (np.array(img) / 255.0).flatten()
-
-
-def lister_images(dossier):
-    extensions = (".jpg", ".jpeg", ".png", ".webp")
-    return [os.path.join(dossier, f) for f in sorted(os.listdir(dossier)) if f.lower().endswith(extensions)]
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "C-algorithms"))
+from donnees_reelles import NOMS_CLASSES, N_FEATURES, image_vers_vecteur, charger_dataset_reel
 
 
 def main():
-    # On entraine seulement sur dataset-img/train/ (pas test/), comme partout ailleurs
-    # dans le projet - voir dataset-img/separer_dataset.py.
-    dataset_dir = os.path.join(RACINE, "dataset-img", "train")
-    chemins_plastic = lister_images(os.path.join(dataset_dir, "plastic"))
-    chemins_verre = lister_images(os.path.join(dataset_dir, "verre"))
-    chemins_metal = lister_images(os.path.join(dataset_dir, "metal"))
-    chemins = chemins_plastic + chemins_verre + chemins_metal
-    classes = np.array([0] * len(chemins_plastic) + [1] * len(chemins_verre) + [2] * len(chemins_metal),
-                       dtype=np.int32)
-    vecteurs = np.ascontiguousarray([image_vers_vecteur(c) for c in chemins], dtype=np.float64)
+    vecteurs, classes = charger_dataset_reel("train")
 
     dossier_modeles = os.path.join(DOSSIER, "modeles")
     os.makedirs(dossier_modeles, exist_ok=True)
 
-    for classe_id, nom in NOMS_CLASSES.items():
+    for classe_id, nom in enumerate(NOMS_CLASSES):
         labels = np.where(classes == classe_id, 1, -1).astype(np.int32)
         coefs = np.zeros(len(vecteurs))
         n_supports = lib.svm_entrainer(
             vecteurs.ctypes.data_as(P_DOUBLE), labels.ctypes.data_as(P_INT),
-            len(vecteurs), vecteurs.shape[1], RBF, 1.0, 1000.0, 10000,
+            len(vecteurs), vecteurs.shape[1], RBF, 0.01, 10.0, 1000,
             coefs.ctypes.data_as(P_DOUBLE))
 
         chemin = os.path.join(dossier_modeles, f"svm_{nom}.txt")
-        lib.svm_sauvegarder(chemin.encode(), vecteurs.ctypes.data_as(P_DOUBLE),
-                            coefs.ctypes.data_as(P_DOUBLE), len(vecteurs), vecteurs.shape[1], RBF, 1.0)
+        if n_supports <= 0:
+            raise RuntimeError("Entraînement SVM échoué")
+        sauvegarde = lib.svm_sauvegarder(chemin.encode(), vecteurs.ctypes.data_as(P_DOUBLE),
+                            coefs.ctypes.data_as(P_DOUBLE), len(vecteurs), vecteurs.shape[1], RBF, 0.01)
+        if sauvegarde < 0:
+            raise OSError("Sauvegarde SVM échouée")
         print(f"{nom} : {n_supports} vecteurs de support sur {len(vecteurs)} photos, sauvegarde dans {chemin}")
 
 

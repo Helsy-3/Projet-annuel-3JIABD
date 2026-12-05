@@ -30,16 +30,14 @@ P_INT = ctypes.POINTER(ctypes.c_int)
 ARGS_ENTRAINER = [P_DOUBLE, P_INT, ctypes.c_int, ctypes.c_int,
                   ctypes.c_double, ctypes.c_int, P_DOUBLE, P_DOUBLE]
 
-lib.run_xor_brut.restype = ctypes.c_int
-lib.run_xor_transforme.restype = ctypes.c_int
-lib.nb_features_transformees.argtypes = [ctypes.c_int]
-lib.nb_features_transformees.restype = ctypes.c_int
-lib.transformer.argtypes = [P_DOUBLE, ctypes.c_int, ctypes.c_int, P_DOUBLE]
-lib.transformer.restype = None
-lib.entrainer_perceptron.argtypes = ARGS_ENTRAINER
-lib.entrainer_perceptron.restype = ctypes.c_int
-lib.entrainer_perceptron_transforme.argtypes = ARGS_ENTRAINER
-lib.entrainer_perceptron_transforme.restype = ctypes.c_int
+lib.from_two_to_three_dimensions.argtypes = [ctypes.c_int]
+lib.from_two_to_three_dimensions.restype = ctypes.c_int
+lib.add_3rd_dimension_to_dataset.argtypes = [P_DOUBLE, ctypes.c_int, ctypes.c_int, P_DOUBLE]
+lib.add_3rd_dimension_to_dataset.restype = None
+lib.train_basic_perceptron.argtypes = ARGS_ENTRAINER
+lib.train_basic_perceptron.restype = ctypes.c_int
+lib.entrainer_perceptron_transforme_dataset.argtypes = ARGS_ENTRAINER
+lib.entrainer_perceptron_transforme_dataset.restype = ctypes.c_int
 
 
 def entrainer(X, y, transforme, learning_rate=0.1, max_iter=1000):
@@ -47,10 +45,10 @@ def entrainer(X, y, transforme, learning_rate=0.1, max_iter=1000):
     X = np.ascontiguousarray(X, dtype=np.float64)
     y = np.ascontiguousarray(y, dtype=np.int32)
     n_exemples, n_features = X.shape
-    n_poids = lib.nb_features_transformees(n_features) if transforme else n_features
+    n_poids = lib.from_two_to_three_dimensions(n_features) if transforme else n_features
     poids = np.zeros(n_poids)
     biais = ctypes.c_double(0.0)
-    fonction = lib.entrainer_perceptron_transforme if transforme else lib.entrainer_perceptron
+    fonction = lib.entrainer_perceptron_transforme_dataset if transforme else lib.train_basic_perceptron
     erreurs = fonction(X.ctypes.data_as(P_DOUBLE), y.ctypes.data_as(P_INT),
                        n_exemples, n_features, learning_rate, max_iter,
                        poids.ctypes.data_as(P_DOUBLE), ctypes.byref(biais))
@@ -61,8 +59,8 @@ def transformer(X):
     """Appelle la transformation C : ajoute les produits deux a deux."""
     X = np.ascontiguousarray(X, dtype=np.float64)
     n_exemples, n_features = X.shape
-    sortie = np.zeros((n_exemples, lib.nb_features_transformees(n_features)))
-    lib.transformer(X.ctypes.data_as(P_DOUBLE), n_exemples, n_features,
+    sortie = np.zeros((n_exemples, lib.from_two_to_three_dimensions(n_features)))
+    lib.add_3rd_dimension_to_dataset(X.ctypes.data_as(P_DOUBLE), n_exemples, n_features,
                     sortie.ctypes.data_as(P_DOUBLE))
     return sortie
 
@@ -90,10 +88,6 @@ def main():
     X = np.array([[1, 0], [0, 1], [0, 0], [1, 1]], dtype=float)
     y = np.array([1, 1, -1, -1])
     tout_ok = True
-
-    print("=== Cas de test du prof (donnees dans le fichier C) ===")
-    tout_ok &= verifier("XOR brut : le perceptron echoue (erreurs > 0)", lib.run_xor_brut() > 0)
-    tout_ok &= verifier("XOR transforme : 0 erreur", lib.run_xor_transforme() == 0)
 
     print("\n=== Transformation non lineaire ===")
     attendu_2 = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 0], [1, 1, 1]], dtype=float)

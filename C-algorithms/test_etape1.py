@@ -25,9 +25,9 @@ lib = ctypes.CDLL(os.path.join(DOSSIER, NOM_LIB))
 P_DOUBLE = ctypes.POINTER(ctypes.c_double)
 P_INT = ctypes.POINTER(ctypes.c_int)
 
-lib.run_perceptron_dataset.argtypes = [P_DOUBLE, P_INT, ctypes.c_int, ctypes.c_int,
+lib.train_basic_perceptron.argtypes = [P_DOUBLE, P_INT, ctypes.c_int, ctypes.c_int,
                                        ctypes.c_double, ctypes.c_int, P_DOUBLE, P_DOUBLE]
-lib.run_perceptron_dataset.restype = ctypes.c_int
+lib.train_basic_perceptron.restype = ctypes.c_int
 
 lib.perceptron_sauvegarder.argtypes = [ctypes.c_char_p, P_DOUBLE, ctypes.c_double, ctypes.c_int]
 lib.perceptron_sauvegarder.restype = ctypes.c_int
@@ -47,7 +47,7 @@ class Perceptron:
         n_exemples, n_features = X.shape
         self.poids = np.zeros(n_features)       # un poids par caracteristique, rempli par le C
         self.biais = ctypes.c_double(0.0)        # une seule valeur -> ctypes.c_double, pas un tableau numpy
-        self.erreurs = lib.run_perceptron_dataset(
+        self.erreurs = lib.train_basic_perceptron(
             X.ctypes.data_as(P_DOUBLE), y.ctypes.data_as(P_INT),
             n_exemples, n_features, self.learning_rate, self.max_iter,
             self.poids.ctypes.data_as(P_DOUBLE),
@@ -176,12 +176,12 @@ def main():
     ]
     for ax, (nom, (X, y), modele, seuil, doit_reussir) in zip(axes.ravel(), cas):
         modele.entrainer(X, y)
-        precision = (modele.predire(X) == y).mean()
+        accuracy = (modele.predire(X) == y).mean()
         if doit_reussir:
-            verifier(f"{nom} : precision {precision:.0%} (attendu : reussite)", precision >= seuil)
+            verifier(f"{nom} : accuracy {accuracy:.0%} (attendu : reussite)", accuracy >= seuil)
         else:
-            verifier(f"{nom} : precision {precision:.0%} (echec attendu, non lineaire)", precision < seuil)
-        tracer(ax, modele, X, y, f"{nom} - {precision:.0%}")
+            verifier(f"{nom} : accuracy {accuracy:.0%} (echec attendu, non lineaire)", accuracy < seuil)
+        tracer(ax, modele, X, y, f"{nom} - {accuracy:.0%}")
 
     fig.tight_layout()
     chemin = os.path.join(DOSSIER, "test_etape1.png")

@@ -48,11 +48,9 @@ import test_etape5 as e5  # RBF Network (K variable), + helpers dataset reel
 
 
 def charger_dataset_reel():
-    chemins_train, classes_train = e5.charger_dataset_reel("train")
-    chemins_test, classes_test = e5.charger_dataset_reel("test")
-    vecteurs_train = np.array([e5.image_vers_vecteur(c) for c in chemins_train], dtype=np.float64)
-    vecteurs_test = np.array([e5.image_vers_vecteur(c) for c in chemins_test], dtype=np.float64)
-    return vecteurs_train, classes_train, vecteurs_test, classes_test
+    X_train, y_train = e5.charger_dataset_reel("train")
+    X_test, y_test = e5.charger_dataset_reel("test")
+    return X_train, y_train, X_test, y_test
 
 
 def courbe_perceptron(X_train, y_train, X_test, y_test):
@@ -69,7 +67,7 @@ def courbe_perceptron(X_train, y_train, X_test, y_test):
     ordre = rng_melange.permutation(len(X_train))
     X_train_melange, y_train_melange = X_train[ordre], y_train[ordre]
 
-    valeurs = [1, 5, 10, 50, 100, 500, 1000]
+    valeurs = [1, 5, 10, 20, 50, 100]
     precision_train, precision_test = [], []
     for max_iter in valeurs:
         modele = e1.PerceptronMultiClasse(max_iter=max_iter).entrainer(X_train_melange, y_train_melange)
@@ -79,7 +77,7 @@ def courbe_perceptron(X_train, y_train, X_test, y_test):
 
 
 def courbe_biais_ordre_donnees(X_train, y_train, X_test, y_test):
-    """Demontre un biais concret du dataset : nos photos sont rangees par classe (tout
+    """Demontre un biais concret du dataset : on range volontairement les photos par classe (tout
     le plastique, puis tout le verre, puis tout le metal). Le perceptron apprend point
     par point, dans l'ordre - avec peu d'epochs, il n'a pas le temps de corriger ce
     biais et se retrouve pousse vers la DERNIERE classe rencontree (metal), peu importe
@@ -88,8 +86,10 @@ def courbe_biais_ordre_donnees(X_train, y_train, X_test, y_test):
     rng_melange = np.random.default_rng(0)
     ordre = rng_melange.permutation(len(X_train))
     X_melange, y_melange = X_train[ordre], y_train[ordre]
+    ordre_classes = np.argsort(y_train, kind="stable")
+    X_train, y_train = X_train[ordre_classes], y_train[ordre_classes]
 
-    valeurs = [1, 5, 10, 50, 100, 500, 1000]
+    valeurs = [1, 5, 10, 20, 50, 100]
     precision_sans_melange, precision_avec_melange = [], []
     for max_iter in valeurs:
         m_sans = e1.PerceptronMultiClasse(max_iter=max_iter).entrainer(X_train, y_train)
@@ -102,7 +102,7 @@ def courbe_biais_ordre_donnees(X_train, y_train, X_test, y_test):
 def courbe_pmc(X_train, y_train, X_test, y_test):
     """h_dim = nombre de neurones caches = la "complexite" du PMC. Avec tres peu de
     neurones, il ne peut pas apprendre grand-chose (sous-apprentissage). Avec beaucoup
-    de neurones et tres peu de photos (65 en entrainement), il peut finir par apprendre
+    de neurones relativement au nombre de photos, il peut finir par apprendre
     les photos par coeur (sur-apprentissage)."""
     valeurs = [1, 2, 4, 8, 16, 32]
     precision_train, precision_test = [], []
@@ -119,10 +119,10 @@ def courbe_svm(X_train, y_train, X_test, y_test):
     frontiere tres lisse (sous-apprentissage si trop petit). Un grand gamma colle
     exactement a chaque point d'entrainement (sur-apprentissage : ca "memorise" les
     photos au lieu d'apprendre une regle generale)."""
-    valeurs = [0.01, 0.1, 0.5, 1, 2, 5, 10, 50]
+    valeurs = [0.001, 0.005, 0.01, 0.05, 0.1]
     precision_train, precision_test = [], []
     for gamma in valeurs:
-        modele = e4.SVMMultiClasse(noyau=e4.RBF, gamma=gamma).entrainer(X_train, y_train)
+        modele = e4.SVMMultiClasse(noyau=e4.RBF, gamma=gamma, max_iter=500).entrainer(X_train, y_train)
         precision_train.append((modele.predire(X_train) == y_train).mean())
         precision_test.append((modele.predire(X_test) == y_test).mean())
     return valeurs, precision_train, precision_test
@@ -136,7 +136,7 @@ def courbe_rbf(X_train, y_train, X_test, y_test):
     valeurs = [2, 4, 6, 10, 15, 25, 40]
     precision_train, precision_test = [], []
     for k in valeurs:
-        modele = e5.RBFMultiClasse(k=k).entrainer(X_train, y_train)
+        modele = e5.RBFMultiClasse(k=k, epochs=30).entrainer(X_train, y_train)
         precision_train.append((modele.predire(X_train) == y_train).mean())
         precision_test.append((modele.predire(X_test) == y_test).mean())
     return valeurs, precision_train, precision_test
@@ -144,7 +144,7 @@ def courbe_rbf(X_train, y_train, X_test, y_test):
 
 def courbe_apprentissage_pmc(X_train, y_train, X_test, y_test, h_dim=8):
     """Complexite FIXE (h_dim), on fait seulement varier le nombre d'epochs."""
-    valeurs = [1, 10, 50, 100, 500, 1000, 5000, 10000]
+    valeurs = [1, 5, 10, 20, 50, 100]
     precision_train, precision_test = [], []
     for epochs in valeurs:
         bonnes_train, poids = e3.entrainer_pmc(X_train, y_train, h_dim=h_dim, epochs=epochs)
@@ -154,11 +154,11 @@ def courbe_apprentissage_pmc(X_train, y_train, X_test, y_test, h_dim=8):
     return valeurs, precision_train, precision_test
 
 
-def courbe_apprentissage_svm(X_train, y_train, X_test, y_test, gamma=1.0):
+def courbe_apprentissage_svm(X_train, y_train, X_test, y_test, gamma=0.01):
     """Complexite FIXE (gamma), on fait seulement varier max_iter. Le SVM part toujours
     des memes coefficients a 0 : ré-entrainer avec un max_iter plus grand donne
     exactement le meme resultat que si on avait continue l'entrainement precedent."""
-    valeurs = [1, 5, 10, 50, 100, 500, 1000, 5000, 10000]
+    valeurs = [1, 5, 10, 50, 100, 500]
     precision_train, precision_test = [], []
     for max_iter in valeurs:
         modele = e4.SVMMultiClasse(noyau=e4.RBF, gamma=gamma, max_iter=max_iter).entrainer(X_train, y_train)
@@ -177,12 +177,12 @@ def courbe_apprentissage_rbf(X_train, y_train, X_test, y_test, k=10):
     n, d = X_train_c.shape
     k = max(2, min(k, n))
 
-    modele_ref = e5.RBF(k=k)
-    modele_ref.entrainer(X_train_c, np.where(y_train == y_train[0], 1, -1).astype(float))
-    centroids, sigma, k = modele_ref.centroids, modele_ref.sigma, modele_ref.k
+    modele_ref = e5.RBF(k=k, epochs=30)
+    modele_ref.entrainer(X_train_c, np.where(y_train == y_train[0], 1, -1).astype(float), essais=3)
+    centroids, gamma, k = modele_ref.centroids, modele_ref.gamma, modele_ref.k
 
     classes = np.unique(y_train)
-    valeurs = [1, 5, 10, 50, 100, 300, 500, 1000]
+    valeurs = [1, 5, 10, 20, 30, 50]
     precision_train, precision_test = [], []
     for epochs in valeurs:
         modeles = []
@@ -191,10 +191,10 @@ def courbe_apprentissage_rbf(X_train, y_train, X_test, y_test, k=10):
             poids = np.zeros(k)
             e5.lib.recursive_train_weights(k, n, d, X_train_c.ctypes.data_as(e5.P_DOUBLE),
                                  y_bin.ctypes.data_as(e5.P_DOUBLE),
-                                 centroids.ctypes.data_as(e5.P_DOUBLE), sigma,
+                                 centroids.ctypes.data_as(e5.P_DOUBLE), gamma,
                                  poids.ctypes.data_as(e5.P_DOUBLE), 0.01, epochs)
             m = e5.RBF(k=k)
-            m.k, m.centroids, m.sigma, m.poids = k, centroids, sigma, poids
+            m.k, m.centroids, m.gamma, m.poids = k, centroids, gamma, poids
             modeles.append(m)
 
         scores_train = np.array([m.score(X_train) for m in modeles])

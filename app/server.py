@@ -17,7 +17,11 @@ CHEMIN_LIB_PMC = os.path.join(
     RACINE, "C-algorithms", "ETAPE3.multiLayersPerceptron.so"
 )
 DOSSIER_MODELES = os.path.join(DOSSIER, "modeles")
-NOMS_CLASSES = ["plastique", "verre", "metal"]
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "C-algorithms"))
+from donnees_reelles import NOMS_CLASSES, N_FEATURES, image_vers_vecteur, charger_dataset_reel
+
 
 P_DOUBLE = ctypes.POINTER(ctypes.c_double)
 
@@ -50,13 +54,13 @@ lib_rbf.compute_dot_proximity_to_centroids.argtypes = [
 lib_rbf.compute_dot_proximity_to_centroids.restype = None
 
 # Décrire les arguments de la fonction qui calcule le score final.
-lib_rbf.calculer_dot_output.argtypes = [
+lib_rbf.calculer_rbf_dot_output.argtypes = [
     ctypes.c_int,
     P_DOUBLE,
     P_DOUBLE
 ]
 
-lib_rbf.calculer_dot_output.restype = ctypes.c_double
+lib_rbf.calculer_rbf_dot_output.restype = ctypes.c_double
 
 # --------------------------------------------------
 # CHARGER PMC LIBRARY
@@ -100,7 +104,7 @@ def charger_modele_pmc():
     if len(dimensions) != nb_couches:
         raise ValueError("Dimensions PMC incorrectes.")
 
-    if dimensions[0] != 12 or dimensions[-1] != len(NOMS_CLASSES):
+    if dimensions[0] != N_FEATURES or dimensions[-1] != len(NOMS_CLASSES):
         raise ValueError("Architecture PMC incompatible.")
 
     weights = []
@@ -142,7 +146,11 @@ def charger_modele_pmc():
         "biases_ptrs": biases_ptrs
     }
 
-MODELE_PMC = charger_modele_pmc()
+try:
+    MODELE_PMC = charger_modele_pmc()
+except (ValueError, OSError, IndexError) as erreur:
+    print("Modèle PMC ignoré :", erreur)
+    MODELE_PMC = None
 
 
 # --------------------------------------------------
@@ -157,9 +165,9 @@ def calculer_scores_pmc(vecteur):
     nb_couches = MODELE_PMC["nb_couches"]
 
     if vecteur.ndim != 1 or len(vecteur) != dimensions[0]:
-        raise ValueError("Le PMC attend {dimensions[0]} valeurs en entrée.")
+        raise ValueError(f"Le PMC attend {dimensions[0]} valeurs en entrée.")
 
-    if not np.isfinite(vecteur).all():
+    if not np.isfinite(vecteur).all() or np.any((vecteur < 0) | (vecteur > 1)):
         raise ValueError("Le vecteur contient des valeurs invalides.")
 
     sorties = np.zeros(dimensions[-1], dtype=np.float64)
@@ -191,7 +199,7 @@ def charger_modele_rbf(nom):
     if not os.path.isfile(chemin):
         return None
 
-    # Lire la première ligne : K, dimensions et sigma.
+    # Lire la première ligne : K, dimensions et gamma.
     with open(chemin, "r", encoding="utf-8") as fichier:
         ligne = fichier.readline()
 
@@ -202,7 +210,10 @@ def charger_modele_rbf(nom):
 
     k = int(informations[0])
     dimensions = int(informations[1])
-    sigma = float(informations[2])
+    gamma = float(informations[2])
+
+    if k < 2 or dimensions != N_FEATURES or not np.isfinite(gamma) or gamma <= 0:
+        raise ValueError("Paramètres RBF incompatibles : " + chemin)
 
     # Créer les tableaux qui recevront les paramètres.
     centroids = np.zeros((k, dimensions), dtype=np.float64)
@@ -211,7 +222,7 @@ def charger_modele_rbf(nom):
     # Variables que la fonction C va remplir.
     k_charge = ctypes.c_int()
     dimensions_charge = ctypes.c_int()
-    sigma_charge = ctypes.c_double()
+    gamma_charge = ctypes.c_double()
 
     # Charger les paramètres enregistrés dans le fichier.
     resultat = lib_rbf.rbf_charger(
@@ -220,7 +231,7 @@ def charger_modele_rbf(nom):
         poids.ctypes.data_as(P_DOUBLE),
         ctypes.byref(k_charge),
         ctypes.byref(dimensions_charge),
-        ctypes.byref(sigma_charge)
+        ctypes.byref(gamma_charge)
     )
 
     if resultat != 0:
@@ -228,7 +239,7 @@ def charger_modele_rbf(nom):
 
     print("Fichier testé :", chemin)
     print("Résultat du chargement C :", resultat)
-    print("K, dimensions, sigma :", k_charge.value, dimensions_charge.value, sigma_charge.value)
+    print("K, dimensions, gamma :", k_charge.value, dimensions_charge.value, gamma_charge.value)
 
     # Retourner tous les paramètres du modèle.
     modele = {
@@ -236,7 +247,7 @@ def charger_modele_rbf(nom):
         "poids": poids,
         "k": k,
         "dimensions": dimensions,
-        "sigma": sigma
+        "gamma": gamma
     }
 
     return modele
@@ -248,7 +259,12 @@ def charger_modele_rbf(nom):
 MODELES = {}
 
 for nom in NOMS_CLASSES:
-    modele = charger_modele_rbf(nom)
+    # Si un fichier de modèle est invalide, on l'ignore au lieu de bloquer tout le serveur.
+    try:
+        modele = charger_modele_rbf(nom)
+    except (ValueError, OSError) as erreur:
+        print("Modèle RBF ignoré :", nom, "-", erreur)
+        continue
     if modele is not None:
         MODELES[nom] = modele
 
@@ -270,11 +286,11 @@ def calculer_score(modele, vecteur):
         vecteur.ctypes.data_as(P_DOUBLE),
         k,
         modele["centroids"].ctypes.data_as(P_DOUBLE),
-        modele["sigma"],
+        modele["gamma"],
         dot_proximity_to_centroids.ctypes.data_as(P_DOUBLE)
     )
 
-    score = lib_rbf.calculer_dot_output(
+    score = lib_rbf.calculer_rbf_dot_output(
         k,
         dot_proximity_to_centroids.ctypes.data_as(P_DOUBLE),
         modele["poids"].ctypes.data_as(P_DOUBLE)
@@ -289,7 +305,9 @@ def calculer_score(modele, vecteur):
 def ping():
     return jsonify({
         "message": "Le serveur RBF fonctionne",
-        "modeles_charges": list(MODELES.keys())
+        "modeles_charges": list(MODELES.keys()),
+        "pmc_charge": MODELE_PMC is not None,
+        "dimensions": N_FEATURES
     })
 
 # --------------------------------------------------
@@ -297,9 +315,9 @@ def ping():
 # --------------------------------------------------
 @app.route("/predict", methods=["POST"])
 def predict():
-    if len(MODELES) == 0:
+    if len(MODELES) != len(NOMS_CLASSES):
         return jsonify({
-            "erreur": "Aucun modèle chargé. Entraîne les modèles avant."
+            "erreur": "Les trois modèles RBF doivent être entraînés et chargés."
         }), 503
 
     donnees = request.get_json(silent=True)
@@ -329,7 +347,7 @@ def predict():
             "erreur": "Le vecteur doit être une liste non vide."
         }), 400
 
-    if not np.isfinite(vecteur).all():
+    if not np.isfinite(vecteur).all() or np.any((vecteur < 0) | (vecteur > 1)):
         return jsonify({
             "erreur": "Le vecteur contient des valeurs invalides."
         }), 400
@@ -410,15 +428,7 @@ def predict_image_pmc():
     try:
         fichier = request.files["image"]
 
-        image = Image.open(
-            io.BytesIO(fichier.read())
-        ).convert("RGB")
-
-        image = image.resize((2, 2))
-
-        vecteur = (
-            np.asarray(image, dtype=np.float64) / 255.0
-        ).flatten()
+        vecteur = image_vers_vecteur(io.BytesIO(fichier.read()))
 
         scores = calculer_scores_pmc(vecteur)
         classe = max(scores, key=scores.get)
@@ -433,21 +443,18 @@ def predict_image_pmc():
         return jsonify({"erreur": str(e)}), 400
 
     
-# Prédiction PMC avec image 
+# Prédiction RBF avec image
 @app.route("/predict-image-rbf", methods=["POST"])
 def predict_image():
+    if len(MODELES) != len(NOMS_CLASSES):
+        return jsonify({"erreur": "Les trois modèles RBF ne sont pas chargés"}), 503
     if "image" not in request.files:
         return jsonify({"erreur": "Aucune image reçue"}), 400
     try:
         fichier = request.files["image"]
 
-        # Transformer l'image en vecteur de 12 valeurs
-        image = Image.open(io.BytesIO(fichier.read())).convert("RGB")
-        image = image.resize((2, 2))
-
-        vecteur = (
-            np.asarray(image, dtype=np.float64) / 255.0
-        ).flatten()
+        # Transformer l'image en vecteur de 1024 valeurs
+        vecteur = image_vers_vecteur(io.BytesIO(fichier.read()))
 
         # Calculer les scores des trois modèles
         scores = {}

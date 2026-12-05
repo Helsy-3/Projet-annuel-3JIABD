@@ -32,14 +32,21 @@ void add_3rd_dimension_to_dataset(double *vecteurs_array, int vector_dimensions,
         for (int dimension = 0; dimension < vector_dimensions; dimension++){
             new_dot[k++] = current_dot[dimension];                        // on garde d'abord les valeurs d'origine
         }
-        // Ajouter le produit croisé (XOR : 2 dimensions)
-        new_dot[k++] = current_dot[0] * current_dot[1];        
-}
+        // Ajouter les produits croisés. Pour XOR, il y a seulement x1 * x2.
+        for (int a = 0; a < vector_dimensions; a++){
+            for (int b = a + 1; b < vector_dimensions; b++){
+                new_dot[k++] = current_dot[a] * current_dot[b];
+            }
+        }
+    }
 }
 
 int entrainer_perceptron_transforme_dataset(double *dataset, int *Y, int dataset_length, int vecteur_dimensions, double learning_rate, int max_iter, double *weights, double *bias){
     int output_length = from_two_to_three_dimensions(vecteur_dimensions);
     double *new_vecteur_array = malloc(dataset_length * output_length * sizeof(double));
+    if (new_vecteur_array == NULL) {
+        return -1;
+    }
     add_3rd_dimension_to_dataset(dataset, vecteur_dimensions, dataset_length, new_vecteur_array);
     int erreurs = train_basic_perceptron(new_vecteur_array, Y, dataset_length, output_length, learning_rate, max_iter, weights, bias);
     free(new_vecteur_array);
@@ -53,7 +60,7 @@ int entrainer_perceptron_transforme_dataset(double *dataset, int *Y, int dataset
 // somme : w_1x_1 + w_2x_2 + b = 0
 // Concrètement :
 // - D'un côté de la droite, la fonction renvoie 1.
-// - De l'autre côté, elle renvoie 0.
+// - De l'autre côté, elle renvoie -1.
 // - Sur la droite, elle renvoie 1 puisque tu utilises somme >= 0.
 
 int predict_perceptron(double *vecteur, int vector_length, double *weights, double biais){

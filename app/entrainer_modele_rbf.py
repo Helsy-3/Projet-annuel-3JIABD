@@ -17,32 +17,33 @@ DOSSIER = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.dirname(DOSSIER)
 sys.path.insert(0, os.path.join(RACINE, "C-algorithms"))
 
-from test_etape5 import RBF, image_vers_vecteur, lister_images  # reutilise la classe deja testee
+from test_etape5 import RBF  # reutilise la classe deja testee
 
-NOMS_CLASSES = {0: "plastique", 1: "verre", 2: "metal"}
+from donnees_reelles import NOMS_CLASSES, charger_dataset_reel
+
 
 def main():
-    # On entraine seulement sur dataset-img/train/ (pas test/), comme partout ailleurs
-    # dans le projet - voir dataset-img/separer_dataset.py.
-    dataset_dir = os.path.join(RACINE, "dataset-img", "train")
-    chemins_plastic = lister_images(os.path.join(dataset_dir, "plastic"))
-    chemins_verre = lister_images(os.path.join(dataset_dir, "verre"))
-    chemins_metal = lister_images(os.path.join(dataset_dir, "metal"))
-    chemins = chemins_plastic + chemins_verre + chemins_metal
-    classes = np.array([0] * len(chemins_plastic) + [1] * len(chemins_verre) + [2] * len(chemins_metal))
-    vecteurs = np.array([image_vers_vecteur(c) for c in chemins], dtype=np.float64)
+    vecteurs, classes = charger_dataset_reel("train")
 
     dossier_modeles = os.path.join(DOSSIER, "modeles")
     os.makedirs(dossier_modeles, exist_ok=True)
 
-    for classe_id, nom in NOMS_CLASSES.items():
+    modeles = []
+    for classe_id, nom in enumerate(NOMS_CLASSES):
         labels = np.where(classes == classe_id, 1, -1).astype(float)
-        modele = RBF(k=8).entrainer(vecteurs, labels)
+        modele = RBF(k=8, epochs=30).entrainer(vecteurs, labels, essais=3)
 
+        modeles.append(modele)
         chemin = os.path.join(dossier_modeles, f"rbf_{nom}.txt")
-        modele.sauvegarder(chemin)
-        precision = (modele.predire(vecteurs) == labels).mean()
-        print(f"{nom} : {modele.k} centroides, precision entrainement {precision:.0%}, sauvegarde dans {chemin}")
+        if modele.sauvegarder(chemin) != 0:
+            raise OSError(f"Impossible de sauvegarder {chemin}")
+        accuracy = (modele.predire(vecteurs) == labels).mean()
+        print(f"{nom} : {modele.k} centroides, accuracy binaire entrainement {accuracy:.0%}, sauvegarde dans {chemin}")
+
+    X_test, y_test = charger_dataset_reel("test")
+    for nom, X, y in [("train", vecteurs, classes), ("test", X_test, y_test)]:
+        predictions = np.argmax([m.score(X) for m in modeles], axis=0)
+        print(f"Accuracy multiclasse {nom} : {(predictions == y).mean():.2%}")
 
 
 if __name__ == "__main__":

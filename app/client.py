@@ -1,7 +1,5 @@
 import sys
-import numpy as np
 import requests
-from PIL import Image
 from pathlib import Path
 
 # Adresse du serveur Flask
@@ -16,25 +14,8 @@ session.trust_env = False
 # 1. TRANSFORMER UNE IMAGE EN VECTEUR
 # --------------------------------------------------
 
-def image_vers_vecteur(chemin, taille=(2, 2)):
-
-    chemin = Path(chemin)
-
-    if not chemin.is_file():
-        raise FileNotFoundError(f"Image introuvable : {chemin}")
-
-    # Ouvrir l'image et la convertir en RGB
-    with Image.open(chemin) as image:
-        img = image.convert("RGB")
-        img = img.resize(taille)
-
-        # Normaliser les pixels entre 0 et 1
-        vecteur = (
-            np.array(img, dtype=np.float64) / 255.0
-        ).flatten().tolist()
-
-    return vecteur
-
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "C-algorithms"))
+from donnees_reelles import NOMS_CLASSES, image_vers_vecteur
 
 # --------------------------------------------------
 # 2. COMMUNIQUER AVEC LE SERVEUR ET PREDIRE
@@ -53,8 +34,8 @@ def main():
         print("Endpoint de vérification :", f"{URL}/ping")
         print("État du serveur :", etat)
 
-        if not etat.get("modeles_charges"):
-            print("Erreur : aucun modèle RBF n'est chargé.")
+        if len(etat.get("modeles_charges", [])) != len(NOMS_CLASSES):
+            print("Erreur : les trois modèles RBF ne sont pas chargés.")
             return
 
     except requests.exceptions.RequestException as e:
@@ -78,16 +59,11 @@ def main():
 
         print("Image analysée :", chemin_photo)
         print("Nombre de caractéristiques :", len(vecteur))
-        reponse = session.post(
-        f"{URL}/predict",
-        json={"vecteur": vecteur},
-        timeout=10
-        )
 
         # Envoyer le vecteur au serveur Flask
         reponse = session.post(
             f"{URL}/predict",
-            json={"vecteur": vecteur},
+            json={"vecteur": vecteur.tolist()},
             timeout=10
         )
 

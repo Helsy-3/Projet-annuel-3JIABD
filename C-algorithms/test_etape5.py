@@ -4,11 +4,11 @@ test_etape5.py - Teste ETAPE5.RBF.c (RBF Network) depuis Python (ctypes)
 Contrairement aux autres etapes, la fonction RBF() du fichier C ne renvoie
 rien a Python (elle fait juste des printf en C). On appelle donc depuis
 Python, dans le meme ordre que RBF() le fait en interne, les fonctions C
-individuelles (k-means, sigma, entrainement des poids, prediction) pour
+individuelles (k-means, gamma, entrainement des poids, prediction) pour
 recuperer les resultats - sans ajouter ni modifier de code dans le C.
 
 Compilation (depuis la racine du repo) - utils.c doit etre compile avec,
-car ETAPE5.RBF.c appelle calculer_closest_centroid() et calculer_dot_output()
+car ETAPE5.RBF.c appelle calculer_closest_centroid() et calculer_rbf_dot_output()
 qui y sont definies :
     gcc -shared -fPIC C-algorithms/ETAPE5.RBF.c C-algorithms/utils.c -o C-algorithms/ETAPE5.RBF.so -lm
 
@@ -45,9 +45,9 @@ lib.assign_clusters.restype = None
 lib.update_centroids.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, P_DOUBLE, P_INT, P_INT, P_DOUBLE]
 lib.update_centroids.restype = None
 
-# ETAPE 3 : sigma = largeur des gaussiennes (distance moyenne entre les centroides)
-lib.calculer_sigma.argtypes = [ctypes.c_int, ctypes.c_int, P_DOUBLE]
-lib.calculer_sigma.restype = ctypes.c_double
+# ETAPE 3 : gamma est calculé à partir des distances entre les centroïdes.
+lib.calculer_gamma.argtypes = [ctypes.c_int, ctypes.c_int, P_DOUBLE]
+lib.calculer_gamma.restype = ctypes.c_double
 
 # ETAPE 4 : pour un point donne, sa "proximite" (activation RBF) a chaque centroide
 lib.compute_dot_proximity_to_centroids.argtypes = [ctypes.c_int, P_DOUBLE, ctypes.c_int, P_DOUBLE,
@@ -60,10 +60,10 @@ lib.recursive_train_weights.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int
 lib.recursive_train_weights.restype = None
 
 # ETAPE 6 : prediction finale = somme ponderee des proximites (voir calculer_dot_rbf_closeness_to_centroids)
-lib.calculer_dot_output.argtypes = [ctypes.c_int, P_DOUBLE, P_DOUBLE]
-lib.calculer_dot_output.restype = ctypes.c_double
+lib.calculer_rbf_dot_output.argtypes = [ctypes.c_int, P_DOUBLE, P_DOUBLE]
+lib.calculer_rbf_dot_output.restype = ctypes.c_double
 
-# Sauvegarde/chargement : centroides + sigma + poids dans un fichier texte simple
+# Sauvegarde/chargement : centroides + gamma + poids dans un fichier texte simple
 lib.rbf_sauvegarder.argtypes = [ctypes.c_char_p, P_DOUBLE, ctypes.c_double, P_DOUBLE, ctypes.c_int, ctypes.c_int]
 lib.rbf_sauvegarder.restype = ctypes.c_int
 lib.rbf_charger.argtypes = [ctypes.c_char_p, P_DOUBLE, P_DOUBLE, P_INT, P_INT, P_DOUBLE]
@@ -85,10 +85,13 @@ class RBF:
         clusters = np.zeros((k, n), dtype=np.int32)
         tailles = np.zeros(k, dtype=np.int32)
         for _ in range(100):  # K-MEANS : on stabilise les centroides
+            anciens = centroids.copy()
             lib.assign_clusters(k, n, d, X.ctypes.data_as(P_DOUBLE), centroids.ctypes.data_as(P_DOUBLE),
                                  clusters.ctypes.data_as(P_INT), tailles.ctypes.data_as(P_INT))
             lib.update_centroids(k, n, d, X.ctypes.data_as(P_DOUBLE), clusters.ctypes.data_as(P_INT),
                                        tailles.ctypes.data_as(P_INT), centroids.ctypes.data_as(P_DOUBLE))
+            if np.allclose(anciens, centroids, rtol=0, atol=1e-8):
+                break
         return centroids
 
     def entrainer(self, X, y, essais=50):
@@ -100,47 +103,55 @@ class RBF:
         X = np.ascontiguousarray(X, dtype=np.float64)
         y = np.ascontiguousarray(y, dtype=np.float64)
         n, d = X.shape
-        k = max(2, min(self.k_souhaite, n))
+        k = min(self.k_souhaite, n)
+        if k < 2:
+            raise ValueError("Le RBF requiert au moins deux centres.")
 
         # Si TOUS les essais tombent sur un cluster vide (NaN), k est probablement trop
         # grand par rapport a n : on reduit k et on retente.
         while True:
-            meilleure_precision = -1
+            meilleure_accuracy = -1
             for _ in range(essais):
                 centroids = self._clustering(X, k, n, d)
-                if np.isnan(centroids).any():
+                if not np.isfinite(centroids).all():
                     continue
-                sigma = lib.calculer_sigma(k, d, centroids.ctypes.data_as(P_DOUBLE))
+                gamma = lib.calculer_gamma(k, d, centroids.ctypes.data_as(P_DOUBLE))
+                if not np.isfinite(gamma) or gamma <= 0:
+                    continue
                 poids = np.zeros(k)
                 # recursive_train_weights affiche un printf() par epoch (MSE) dans la console - normal.
                 lib.recursive_train_weights(k, n, d, X.ctypes.data_as(P_DOUBLE), y.ctypes.data_as(P_DOUBLE),
-                                   centroids.ctypes.data_as(P_DOUBLE), sigma,
+                                   centroids.ctypes.data_as(P_DOUBLE), gamma,
                                    poids.ctypes.data_as(P_DOUBLE), self.learning_rate, self.epochs)
-                self.k, self.centroids, self.sigma, self.poids = k, centroids, sigma, poids
-                precision = (self.predire(X) == y).mean()
-                if precision > meilleure_precision:
-                    meilleure_precision = precision
-                    meilleurs_parametres = (centroids, sigma, poids)
-            if meilleure_precision >= 0:
+                if not np.isfinite(poids).all():
+                    continue
+                self.k, self.centroids, self.gamma, self.poids = k, centroids, gamma, poids
+                accuracy = (self.predire(X) == y).mean()
+                if accuracy > meilleure_accuracy:
+                    meilleure_accuracy = accuracy
+                    meilleurs_parametres = (centroids, gamma, poids)
+            if meilleure_accuracy >= 0:
                 break
             k -= 1
             if k < 2:
                 raise RuntimeError("k-means n'arrive pas a trouver de clusters valides sur ces donnees")
 
         self.k = k
-        self.centroids, self.sigma, self.poids = meilleurs_parametres
+        self.centroids, self.gamma, self.poids = meilleurs_parametres
         return self
 
     def score(self, points):
         points = np.ascontiguousarray(np.atleast_2d(points), dtype=np.float64)
         d = points.shape[1]
+        if d != self.centroids.shape[1]:
+            raise ValueError("Dimension RBF incompatible")
         proximite = np.zeros(self.k)
         sorties = np.zeros(len(points))
         for i, point in enumerate(points):
             lib.compute_dot_proximity_to_centroids(d, point.ctypes.data_as(P_DOUBLE), self.k,
-                                                     self.centroids.ctypes.data_as(P_DOUBLE), self.sigma,
+                                                     self.centroids.ctypes.data_as(P_DOUBLE), self.gamma,
                                                      proximite.ctypes.data_as(P_DOUBLE))
-            sorties[i] = lib.calculer_dot_output(self.k, proximite.ctypes.data_as(P_DOUBLE),
+            sorties[i] = lib.calculer_rbf_dot_output(self.k, proximite.ctypes.data_as(P_DOUBLE),
                                               self.poids.ctypes.data_as(P_DOUBLE))
         return sorties
 
@@ -150,18 +161,18 @@ class RBF:
     def sauvegarder(self, chemin):
         d = self.centroids.shape[1]
         return lib.rbf_sauvegarder(chemin.encode(), self.centroids.ctypes.data_as(P_DOUBLE),
-                                   self.sigma, self.poids.ctypes.data_as(P_DOUBLE), self.k, d)
+                                   self.gamma, self.poids.ctypes.data_as(P_DOUBLE), self.k, d)
 
     @classmethod
     def charger(cls, chemin, k, d):
         rbf = cls()
         rbf.centroids = np.zeros((k, d))
         rbf.poids = np.zeros(k)
-        k_lu, d_lu, sigma = ctypes.c_int(), ctypes.c_int(), ctypes.c_double()
+        k_lu, d_lu, gamma = ctypes.c_int(), ctypes.c_int(), ctypes.c_double()
         if lib.rbf_charger(chemin.encode(), rbf.centroids.ctypes.data_as(P_DOUBLE),
-                           rbf.poids.ctypes.data_as(P_DOUBLE), k_lu, d_lu, sigma) != 0:
+                           rbf.poids.ctypes.data_as(P_DOUBLE), k_lu, d_lu, gamma) != 0:
             raise IOError(f"Impossible de lire {chemin}")
-        rbf.k, rbf.sigma = k_lu.value, sigma.value
+        rbf.k, rbf.gamma = k_lu.value, gamma.value
         return rbf
 
 
@@ -169,11 +180,12 @@ class RBFMultiClasse:
     """Un contre tous, comme PerceptronMultiClasse/SVMMultiClasse : un RBF par classe."""
 
     def __init__(self, **parametres):
+        self.essais = parametres.pop("essais", 3)
         self.parametres = parametres
 
     def entrainer(self, X, y):
         self.classes = np.unique(y)
-        self.modeles = [RBF(**self.parametres).entrainer(X, np.where(y == c, 1, -1).astype(float))
+        self.modeles = [RBF(**self.parametres).entrainer(X, np.where(y == c, 1, -1).astype(float), essais=self.essais)
                         for c in self.classes]
         return self
 
@@ -224,28 +236,7 @@ def multi_cross():
     return X, np.array(y)
 
 
-def image_vers_vecteur(chemin, taille=(2, 2)):
-    img = Image.open(chemin).convert("RGB")
-    img = img.resize(taille)
-    return (np.array(img) / 255.0).flatten()
-
-
-def lister_images(dossier):
-    extensions = (".jpg", ".jpeg", ".png", ".webp")
-    return [os.path.join(dossier, f) for f in sorted(os.listdir(dossier)) if f.lower().endswith(extensions)]
-
-
-def charger_dataset_reel(sous_dossier):
-    """sous_dossier = 'train' ou 'test' (voir dataset-img/separer_dataset.py, qui a deja
-    separe les photos une fois pour toutes - pas besoin de refaire le split ici)."""
-    base = os.path.join(DOSSIER, "..", "dataset-img", sous_dossier)
-    chemins_plastic = lister_images(os.path.join(base, "plastic"))
-    chemins_verre = lister_images(os.path.join(base, "verre"))
-    chemins_metal = lister_images(os.path.join(base, "metal"))
-    chemins = chemins_plastic + chemins_verre + chemins_metal
-    classes = np.array([0] * len(chemins_plastic) + [1] * len(chemins_verre) + [2] * len(chemins_metal))
-    return chemins, classes
-
+from donnees_reelles import charger_dataset_reel, image_vers_vecteur
 
 tout_ok = True
 
@@ -285,15 +276,15 @@ def main():
     ]
     for ax, (nom, (X, y), modele) in zip(axes.ravel(), cas):
         modele.entrainer(X, y)
-        precision = (modele.predire(X) == y).mean()
+        accuracy = (modele.predire(X) == y).mean()
         if nom == "Multi Cross":
-            # Limite connue : notre sigma est une seule valeur globale (distance moyenne entre
+            # Limite connue : notre gamma est une seule valeur globale (distance moyenne entre
             # centroides), trop grossiere pour distinguer les bandes fines de ce damier - peu
             # importe le nombre de clusters ou d'epochs (teste jusqu'a k=60, epochs=1500).
-            print(f"[LIMITE CONNUE] {nom} : precision {precision:.0%} (sigma global trop grossier pour un damier fin)")
+            print(f"[LIMITE CONNUE] {nom} : accuracy {accuracy:.0%} (gamma global trop grossier pour un damier fin)")
         else:
-            verifier(f"{nom} : precision {precision:.0%}", precision >= 0.7)
-        tracer(ax, modele, X, y, f"{nom} - {precision:.0%}")
+            verifier(f"{nom} : accuracy {accuracy:.0%}", accuracy >= 0.7)
+        tracer(ax, modele, X, y, f"{nom} - {accuracy:.0%}")
 
     fig.tight_layout()
     chemin = os.path.join(DOSSIER, "test_etape5.png")
@@ -304,18 +295,16 @@ def main():
     # On separe les photos en train/test AVANT d'entrainer, pour mesurer si le modele
     # generalise a des photos qu'il n'a jamais vues (pas juste s'il les a apprises par coeur).
     print("\n=== Dataset reel (photos de dechets) ===")
-    chemins_train, classes_train = charger_dataset_reel("train")
-    chemins_test, classes_test = charger_dataset_reel("test")
-    vecteurs_train = np.array([image_vers_vecteur(c) for c in chemins_train])
-    vecteurs_test = np.array([image_vers_vecteur(c) for c in chemins_test])
+    vecteurs_train, classes_train = charger_dataset_reel("train")
+    vecteurs_test, classes_test = charger_dataset_reel("test")
 
-    modele_reel = RBFMultiClasse(k=8)
+    modele_reel = RBFMultiClasse(k=8, epochs=30, essais=3)
     modele_reel.entrainer(vecteurs_train, classes_train)
-    precision_train = (modele_reel.predire(vecteurs_train) == classes_train).mean()
-    precision_test = (modele_reel.predire(vecteurs_test) == classes_test).mean()
-    print(f"Entrainement : {len(chemins_train)} photos, Test : {len(chemins_test)} photos (jamais vues)")
-    verifier(f"Dataset reel - precision entrainement {precision_train:.0%}", precision_train >= 0.5)
-    verifier(f"Dataset reel - precision test {precision_test:.0%}", precision_test >= 0.3)
+    accuracy_train = (modele_reel.predire(vecteurs_train) == classes_train).mean()
+    accuracy_test = (modele_reel.predire(vecteurs_test) == classes_test).mean()
+    print(f"Entrainement : {len(vecteurs_train)} photos, Test : {len(vecteurs_test)} photos (jamais vues)")
+    verifier(f"Dataset reel - accuracy entrainement {accuracy_train:.0%}", accuracy_train >= 0.5)
+    verifier(f"Dataset reel - accuracy test {accuracy_test:.0%}", accuracy_test >= 0.3)
 
     print("\n=== Sauvegarde / chargement ===")
     modele_un_contre_tous = modele_reel.modeles[0]  # un seul RBF binaire, parmi les 3 du "un contre tous"
@@ -324,8 +313,8 @@ def main():
     recharge = RBF.charger(chemin_modele, k=modele_un_contre_tous.k, d=modele_un_contre_tous.centroids.shape[1])
     memes_parametres = (np.allclose(modele_un_contre_tous.centroids, recharge.centroids)
                         and np.allclose(modele_un_contre_tous.poids, recharge.poids)
-                        and np.isclose(modele_un_contre_tous.sigma, recharge.sigma))
-    verifier("Modele recharge : memes centroides, sigma et poids", memes_parametres)
+                        and np.isclose(modele_un_contre_tous.gamma, recharge.gamma))
+    verifier("Modele recharge : memes centroides, gamma et poids", memes_parametres)
     os.remove(chemin_modele)
 
     print("\n" + ("TOUS LES TESTS PASSENT" if tout_ok else "AU MOINS UN TEST ECHOUE"))

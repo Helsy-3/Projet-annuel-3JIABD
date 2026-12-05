@@ -5,6 +5,16 @@
 #include <time.h>
 #include "utils.h"
 
+// Déclaration de backpropagation_to_every_layer : elle est définie plus bas,
+// mais train_PMC l'appelle avant, donc il faut l'annoncer ici.
+int backpropagation_to_every_layer(double **neurones_by_layer_array,
+                                   int nb_couches,
+                                   int nb_neurones_par_couches[],
+                                   double **weights,
+                                   double **biases_array,
+                                   int target_class,
+                                   double learning_rate);
+
 /* INIT PHASE */
 double *init_biais_by_layer(int nb_neurones_current_layer)
 {

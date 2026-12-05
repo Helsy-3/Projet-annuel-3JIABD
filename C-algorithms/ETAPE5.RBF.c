@@ -250,13 +250,13 @@ void RBF(int dataset_rows, int vector_dimensions, double dataset_array[dataset_r
     }
 }
 
-// Sauvegarde les centroides, le sigma et les poids appris dans un fichier texte, pour les reutiliser plus tard sans avoir a ré-entrainer (meme principe que svm_sauvegarder() dans ETAPE4.svm.c).
-int rbf_sauvegarder(const char *chemin, double *centroids, double sigma, double *weights, int K, int vector_dimensions)
+// Sauvegarde les centroides, le gamma et les poids appris dans un fichier texte, pour les reutiliser plus tard sans avoir a ré-entrainer (meme principe que svm_sauvegarder() dans ETAPE4.svm.c).
+int rbf_sauvegarder(const char *chemin, double *centroids, double gamma, double *weights, int K, int vector_dimensions)
 {
     FILE *f = fopen(chemin, "w");
     if (f == NULL)
         return -1;
-    fprintf(f, "%d %d %.17g\n", K, vector_dimensions, sigma);
+    fprintf(f, "%d %d %.17g\n", K, vector_dimensions, gamma);
     for (int i = 0; i < K * vector_dimensions; i++)
         fprintf(f, "%.17g ", centroids[i]);
     fprintf(f, "\n");
@@ -267,13 +267,13 @@ int rbf_sauvegarder(const char *chemin, double *centroids, double sigma, double 
     return 0;
 }
 
-int rbf_charger(const char *chemin, double *centroids, double *weights, int *K, int *vector_dimensions, double *sigma)
+int rbf_charger(const char *chemin, double *centroids, double *weights, int *K, int *vector_dimensions, double *gamma)
 {
     FILE *f = fopen(chemin, "r");
     if (f == NULL)
         return -1;
 
-    if (fscanf(f, "%d %d %lf", K, vector_dimensions, sigma) != 3)
+    if (fscanf(f, "%d %d %lf", K, vector_dimensions, gamma) != 3)
     {
         fclose(f);
         return -1;
