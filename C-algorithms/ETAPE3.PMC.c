@@ -94,6 +94,9 @@ void calculer_single_layer_output(int layer_before_length, int current_layer_len
         }
         // Fonction d'activation tanh : sans elle, le réseau reste linéaire
         // (une composition de couches linéaires est une seule couche linéaire).
+        // tanh est une courbe en S qui écrase les valeurs entre −1 et +1. 
+        // Grâce à cette « cassure », chaque couche apporte quelque chose de nouveau, 
+        // et en combinant plusieurs neurones le réseau peut dessiner des frontières courbes. 
         current_neurone_output = tanh(current_neurone_output);
         current_layer_neurones[current_neurone_index] = current_neurone_output;
         if (output_layer != NULL)
