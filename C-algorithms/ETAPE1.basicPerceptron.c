@@ -1,79 +1,77 @@
 #include <stdio.h>
 #include <string.h>
 
-
-double calculer_neurone_output(double *dot_vector, int vector_dimensions, double *weights_array, double *biais){
+double sortie_neurone(double *dot_vector, int vector_dimensions, double *weights_array, double *biais)
+{
     double neurone_output = 0.0;
-    for(int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++){
-            neurone_output += dot_vector[dot_dimension] * weights_array[dot_dimension];
+    for (int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++)
+    {
+        neurone_output += dot_vector[dot_dimension] * weights_array[dot_dimension];
     }
     neurone_output += *biais;
     return neurone_output;
 }
 
 
-int train_basic_perceptron(
-    double *X, /* double : un nombre décimal (ex. 2.5, 0.75, -1.2). */
-    int *Y,
-    int dataset_length,
-    int vector_dimensions,
-    double learning_rate,
-    int epochs,
-    double *weights,
-    double *bias){
-    
+int train_basic_perceptron(double *X,int *Y,int dataset_length,int vector_dimensions,double learning_rate,int epochs,double *weights,double *bias){
+
+    // ETAPE 1 : ENTRAINEMENT DU PERCEPTRON
     for (int epoch = 0; epoch < epochs; epoch++){
         int total_errors = 0;
-        
+
         for (int dot = 0; dot < dataset_length; dot++){
-            int neurone_output = 0;          
-            for (int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++){
-                // on récupère un pointeur vers le début du point
-                int dot_vector = &X[dot * vector_dimensions];
-                neurone_output = calculer_neurone_output(dot_vector, vector_dimensions, weights, bias);
-            } 
-                
-            int dot_prediction = 0;
-            if(neurone_output >= 0){
+            
+            double *dot_vector = &X[dot * vector_dimensions];
+            double neurone_output = sortie_neurone(
+                dot_vector,
+                vector_dimensions,
+                weights,
+                bias
+            );
+            int dot_prediction;
+
+            if (neurone_output >= 0){
                 dot_prediction = 1;
-            } else {
+            }else {
                 dot_prediction = -1;
             }
-
             if (dot_prediction != Y[dot]){
-                for (int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++){
-                    weights[dot_dimension] += learning_rate * Y[dot] * X[dot * vector_dimensions + dot_dimension];
+                for (int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++) {
+                    weights[dot_dimension] += learning_rate * Y[dot] * dot_vector[dot_dimension];
                 }
-            *bias += learning_rate * Y[dot];
-            total_errors++;
+                *bias += learning_rate * Y[dot];
+                total_errors++;
             }
         }
-        if (total_errors == 0)
+
+        if (total_errors == 0){
             break;
+        }
     }
 
-    // après l'entrainement, on veut savoir si le modèle est devenu performant
+    // ETAPE 2 : VERIFICATION APRES ENTRAINEMENT
     int post_training_errors = 0;
     for (int dot = 0; dot < dataset_length; dot++){
-        double neurone_output = *bias;
-        for (int dot_dimension = 0; dot_dimension < vector_dimensions; dot_dimension++){
-            neurone_output += X[dot * vector_dimensions + dot_dimension] * weights[dot_dimension];
+        double *dot_vector = &X[dot * vector_dimensions];
+        double neurone_output = sortie_neurone(
+            dot_vector,
+            vector_dimensions,
+            weights,
+            bias
+        );
+        int dot_prediction;
+        if (neurone_output >= 0){
+            dot_prediction = 1;
+        } else {
+            dot_prediction = -1;
         }
-
-            int dot_prediction = 0;
-            if(neurone_output >= 0){
-                dot_prediction = 1;
-            } else {
-                dot_prediction = -1;
-            }
-
         if (dot_prediction != Y[dot]){
             post_training_errors++;
         }
-
     }
     return post_training_errors;
 }
+
 
 // Sauvegarde les poids et le biais appris dans un fichier texte, pour les reutiliser plus tard
 // sans avoir a ré-entrainer (meme principe que svm_sauvegarder() dans ETAPE4.svm.c).
