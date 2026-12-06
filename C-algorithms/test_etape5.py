@@ -177,7 +177,7 @@ class RBF:
 
 
 class RBFMultiClasse:
-    """Un contre tous, comme PerceptronMultiClasse/SVMMultiClasse : un RBF par classe."""
+    """Un contre tous, comme PerceptronMultiClasse : un RBF par classe."""
 
     def __init__(self, **parametres):
         self.essais = parametres.pop("essais", 3)
@@ -296,13 +296,13 @@ def main():
     # generalise a des photos qu'il n'a jamais vues (pas juste s'il les a apprises par coeur).
     print("\n=== Dataset reel (photos de dechets) ===")
     vecteurs_train, classes_train = charger_dataset_reel("train")
-    vecteurs_test, classes_test = charger_dataset_reel("test")
+    vecteurs_test, classes_test = charger_dataset_reel("validation")  # validation : le test est reserve
 
     modele_reel = RBFMultiClasse(k=8, epochs=30, essais=3)
     modele_reel.entrainer(vecteurs_train, classes_train)
     accuracy_train = (modele_reel.predire(vecteurs_train) == classes_train).mean()
     accuracy_test = (modele_reel.predire(vecteurs_test) == classes_test).mean()
-    print(f"Entrainement : {len(vecteurs_train)} photos, Test : {len(vecteurs_test)} photos (jamais vues)")
+    print(f"Entrainement : {len(vecteurs_train)} photos, Validation : {len(vecteurs_test)} photos (jeu de validation, pas le test)")
     verifier(f"Dataset reel - accuracy entrainement {accuracy_train:.0%}", accuracy_train >= 0.5)
     verifier(f"Dataset reel - accuracy test {accuracy_test:.0%}", accuracy_test >= 0.3)
 

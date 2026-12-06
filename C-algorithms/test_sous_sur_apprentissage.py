@@ -4,7 +4,6 @@ sur-apprentissage sur le dataset reel (photos de dechets), en faisant varier la
 "complexite" de chaque modele :
   - Perceptron  : nombre d'epochs d'entrainement (max_iter)
   - PMC         : taille de la couche cachee (h_dim)
-  - SVM         : gamma du noyau RBF (largeur de la gaussienne)
   - RBF Network : nombre de clusters (K)
 
 Pour chaque valeur de complexite, on entraine UNIQUEMENT sur les photos
@@ -43,13 +42,12 @@ sys.path.insert(0, DOSSIER)
 
 import test_etape1 as e1  # Perceptron
 import test_etape3 as e3  # PMC (entrainer_pmc/predire_pmc, h_dim variable)
-import test_etape4 as e4  # SVM (gamma variable)
 import test_etape5 as e5  # RBF Network (K variable), + helpers dataset reel
 
 
 def charger_dataset_reel():
     X_train, y_train = e5.charger_dataset_reel("train")
-    X_test, y_test = e5.charger_dataset_reel("test")
+    X_test, y_test = e5.charger_dataset_reel("validation")  # validation : le test est reserve
     return X_train, y_train, X_test, y_test
 
 
@@ -114,18 +112,6 @@ def courbe_pmc(X_train, y_train, X_test, y_test):
     return valeurs, precision_train, precision_test
 
 
-def courbe_svm(X_train, y_train, X_test, y_test):
-    """gamma = a quel point le noyau RBF est "pointu". Un petit gamma donne une
-    frontiere tres lisse (sous-apprentissage si trop petit). Un grand gamma colle
-    exactement a chaque point d'entrainement (sur-apprentissage : ca "memorise" les
-    photos au lieu d'apprendre une regle generale)."""
-    valeurs = [0.001, 0.005, 0.01, 0.05, 0.1]
-    precision_train, precision_test = [], []
-    for gamma in valeurs:
-        modele = e4.SVMMultiClasse(noyau=e4.RBF, gamma=gamma, max_iter=500).entrainer(X_train, y_train)
-        precision_train.append((modele.predire(X_train) == y_train).mean())
-        precision_test.append((modele.predire(X_test) == y_test).mean())
-    return valeurs, precision_train, precision_test
 
 
 def courbe_rbf(X_train, y_train, X_test, y_test):
@@ -154,17 +140,6 @@ def courbe_apprentissage_pmc(X_train, y_train, X_test, y_test, h_dim=8):
     return valeurs, precision_train, precision_test
 
 
-def courbe_apprentissage_svm(X_train, y_train, X_test, y_test, gamma=0.01):
-    """Complexite FIXE (gamma), on fait seulement varier max_iter. Le SVM part toujours
-    des memes coefficients a 0 : ré-entrainer avec un max_iter plus grand donne
-    exactement le meme resultat que si on avait continue l'entrainement precedent."""
-    valeurs = [1, 5, 10, 50, 100, 500]
-    precision_train, precision_test = [], []
-    for max_iter in valeurs:
-        modele = e4.SVMMultiClasse(noyau=e4.RBF, gamma=gamma, max_iter=max_iter).entrainer(X_train, y_train)
-        precision_train.append((modele.predire(X_train) == y_train).mean())
-        precision_test.append((modele.predire(X_test) == y_test).mean())
-    return valeurs, precision_train, precision_test
 
 
 def courbe_apprentissage_rbf(X_train, y_train, X_test, y_test, k=10):
@@ -220,7 +195,7 @@ def tracer_courbe(ax, valeurs, precision_train, precision_test, titre, xlabel):
 def main():
     print("=== Sous-apprentissage / sur-apprentissage sur le dataset reel ===")
     X_train, y_train, X_test, y_test = charger_dataset_reel()
-    print(f"Entrainement : {len(X_train)} photos, Test : {len(X_test)} photos (jamais vues)\n")
+    print(f"Entrainement : {len(X_train)} photos, Validation : {len(X_test)} photos (jeu de validation, pas le test)\n")
 
     fig, axes = plt.subplots(2, 2, figsize=(12, 10))
 
@@ -236,19 +211,13 @@ def main():
                  "PMC : precision vs taille de la couche cachee",
                  "Neurones caches (h_dim)")
 
-    print("SVM (variation de gamma)...")
-    valeurs, p_train, p_test = courbe_svm(X_train, y_train, X_test, y_test)
-    tracer_courbe(axes[1, 0], valeurs, p_train, p_test,
-                 "SVM (noyau RBF) : precision vs gamma",
-                 "gamma")
-    axes[1, 0].set_xscale("log")
-
     print("RBF Network (variation du nombre de clusters K)...")
     valeurs, p_train, p_test = courbe_rbf(X_train, y_train, X_test, y_test)
-    tracer_courbe(axes[1, 1], valeurs, p_train, p_test,
+    tracer_courbe(axes[1, 0], valeurs, p_train, p_test,
                  "RBF Network : precision vs nombre de clusters",
                  "K (nombre de centroides)")
 
+    fig.delaxes(axes[1, 1])
     fig.suptitle("Sous-apprentissage (gauche des courbes) vs sur-apprentissage (droite) - dataset reel",
                 fontsize=12)
     fig.tight_layout()
@@ -288,19 +257,13 @@ def main():
                  "Nombre d'epochs")
     axes3[0, 1].set_xscale("log")
 
-    print("SVM...")
-    valeurs, p_train, p_test = courbe_apprentissage_svm(X_train, y_train, X_test, y_test)
-    tracer_courbe(axes3[1, 0], valeurs, p_train, p_test,
-                 "SVM (gamma=1.0 fixe) : precision vs max_iter",
-                 "max_iter")
-    axes3[1, 0].set_xscale("log")
-
     print("RBF Network...")
     valeurs, p_train, p_test = courbe_apprentissage_rbf(X_train, y_train, X_test, y_test)
-    tracer_courbe(axes3[1, 1], valeurs, p_train, p_test,
+    tracer_courbe(axes3[1, 0], valeurs, p_train, p_test,
                  "RBF (K=10 fixe) : precision vs epochs",
                  "Nombre d'epochs")
 
+    fig3.delaxes(axes3[1, 1])
     fig3.suptitle("Courbes d'apprentissage : precision en fonction de la duree d'entrainement\n"
                  "(complexite fixe cette fois - voir figure 1 pour la complexite)", fontsize=12)
     fig3.tight_layout()

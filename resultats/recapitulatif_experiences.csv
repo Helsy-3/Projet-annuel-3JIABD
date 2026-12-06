@@ -1,0 +1,23 @@
+experience,statut,graine,couches,learning_rate,epoques_max,patience,arret_anticipe,empreinte_donnees,meilleure_epoque,epoques_faites,temps_entrainement_s,val_accuracy,val_f1_macro,val_acc_fond_blanc,val_acc_fond_non_blanc
+config1,reference (sans equilibrage),123,"[32, 16]",0.01,50,5,True,a81b3148be9fc605,7,12,21.34,0.6632,0.604,0.7169,0.6309
+config1,reference (sans equilibrage),42,"[32, 16]",0.01,50,5,True,a81b3148be9fc605,6,11,19.49,0.6289,0.5824,0.6986,0.5868
+config1,reference (sans equilibrage),456,"[32, 16]",0.01,50,5,True,a81b3148be9fc605,10,15,25.48,0.6581,0.6052,0.7215,0.6198
+config2,rejetee (equilibrage),123,"[32, 16]",0.01,50,5,True,4c67775200018343,15,20,28.11,0.5704,0.5583,0.5479,0.584
+config2,rejetee (equilibrage),42,"[32, 16]",0.01,50,5,True,ee595463cc93a344,3,8,9.08,0.5292,0.5195,0.4566,0.573
+config2,rejetee (equilibrage),456,"[32, 16]",0.01,50,5,True,ca5001c67b86f57c,4,9,13.02,0.4811,0.4892,0.3881,0.5372
+config3,rejetee (equilibrage + fond),123,"[32, 16]",0.01,50,5,True,3c099d4c8964163f,4,9,10.08,0.5808,0.5374,0.6575,0.5344
+config3,rejetee (equilibrage + fond),42,"[32, 16]",0.01,50,5,True,b6ddfcc09e5b5295,6,11,15.8,0.5275,0.5196,0.4429,0.5785
+config3,rejetee (equilibrage + fond),456,"[32, 16]",0.01,50,5,True,77787aacad810163,13,18,23.34,0.6409,0.5972,0.7078,0.6006
+config4,rejetee (equilibrage + augmentation),123,"[32, 16]",0.01,50,5,True,67842da324b6a37c,4,9,16.53,0.5412,0.5308,0.5205,0.5537
+config4,rejetee (equilibrage + augmentation),42,"[32, 16]",0.01,50,5,True,5dc812cee6bc6b10,7,12,21.78,0.6203,0.5766,0.6895,0.5785
+config4,rejetee (equilibrage + augmentation),456,"[32, 16]",0.01,50,5,True,e9a5a520194ea304,13,18,41.85,0.5103,0.5043,0.5023,0.5152
+config6,rejetee (augmentation ciblee plastique blanc),123,"[32, 16]",0.01,50,5,True,3310fcc988b5f189,6,11,21.16,0.3866,0.3373,0.2831,0.449
+config6,rejetee (augmentation ciblee plastique blanc),42,"[32, 16]",0.01,50,5,True,3310fcc988b5f189,7,12,23.8,0.3797,0.3506,0.242,0.4628
+config6,rejetee (augmentation ciblee plastique blanc),456,"[32, 16]",0.01,50,5,True,3310fcc988b5f189,16,21,36.09,0.4003,0.3673,0.2968,0.4628
+hyper_lr0.001_couches32-16,"retenue (lr 0.001, [32,16])",123,"[32, 16]",0.001,50,5,True,a81b3148be9fc605,8,13,24.16,0.689,0.6572,0.7991,0.6226
+hyper_lr0.001_couches32-16,"retenue (lr 0.001, [32,16])",42,"[32, 16]",0.001,50,5,True,a81b3148be9fc605,5,10,18.07,0.6701,0.6359,0.7489,0.6226
+hyper_lr0.001_couches32-16,"retenue (lr 0.001, [32,16])",456,"[32, 16]",0.001,50,5,True,a81b3148be9fc605,4,9,19.32,0.6615,0.6317,0.7626,0.6006
+hyper_lr0.005_couches32-16,grille hyperparametres (rejetee),42,"[32, 16]",0.005,50,5,True,a81b3148be9fc605,11,16,25.54,0.6512,0.6069,0.7306,0.6033
+hyper_lr0.01_couches16,grille hyperparametres (rejetee),42,[16],0.01,50,5,True,a81b3148be9fc605,13,18,19.86,0.6649,0.6104,0.7306,0.6253
+hyper_lr0.01_couches64-32,grille hyperparametres (rejetee),42,"[64, 32]",0.01,50,5,True,a81b3148be9fc605,9,14,50.22,0.5997,0.5702,0.5845,0.6088
+hyper_lr0.05_couches32-16,grille hyperparametres (rejetee),42,"[32, 16]",0.05,50,5,True,a81b3148be9fc605,1,6,13.48,0.5189,0.4079,0.4566,0.5565

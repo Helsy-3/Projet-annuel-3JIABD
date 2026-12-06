@@ -190,7 +190,7 @@ def main():
 
     print("\n=== Donnees reelles envoyees depuis Python (photos de dechets) ===")
     vecteurs_train, classes_train = charger_dataset_reel("train")
-    vecteurs_test, classes_test = charger_dataset_reel("test")
+    vecteurs_test, classes_test = charger_dataset_reel("validation")  # validation : le test est reserve
 
     bonnes_train, poids = entrainer_pmc(vecteurs_train, classes_train)
     precision_train = bonnes_train / len(vecteurs_train)
@@ -198,7 +198,7 @@ def main():
     predictions_test = np.array([predire_pmc(v, poids) for v in vecteurs_test])
     precision_test = (predictions_test == classes_test).mean()
 
-    print(f"Entrainement : {len(vecteurs_train)} photos, Test : {len(vecteurs_test)} photos (jamais vues)")
+    print(f"Entrainement : {len(vecteurs_train)} photos, Validation : {len(vecteurs_test)} photos (jeu de validation, pas le test)")
     verifier(f"Dataset reel - precision entrainement {precision_train:.0%}", precision_train >= 0.5)
     verifier(f"Dataset reel - precision test {precision_test:.0%}", precision_test >= 0.3)
 
