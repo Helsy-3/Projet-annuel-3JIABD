@@ -1,22 +1,29 @@
 """
 construire_dataset_fusion.py
-Construit dataset-img/dataset_fusion.npz a partir du dataset fusionne
-(ressources-perso/EcoSort_dataset_fusionne).
+Construit dataset-img/dataset_fusion.npz a partir des images sources (dataset-img/source/)
+et de dataset-img/split_fusion.csv.
 
-Etapes (construction) :
-    1. on retire les images exclues (ressources-perso/exclusions_validees.csv), sans supprimer de fichier
+Entrees :
+    - dataset-img/source/<classe>/<nom>.jpg : les 3 634 images retenues (plastique, verre, metal)
+    - dataset-img/split_fusion.csv : une ligne par image (provenance, colonne ordre), plus les
+      images exclues (split = exclue). Les lignes exclues ne sont jamais utilisees.
+
+Etapes :
+    1. on lit split_fusion.csv et on garde les lignes dont split n'est pas "exclue", dans l'ordre de la colonne ordre
     2. on redimensionne chaque image en 32x32 RVB (LANCZOS) et on normalise entre 0 et 1
        (option --recadrer : on garde le centre de l'image avant le redimensionnement)
     3. on marque les images a fond blanc (bords quasi blancs)
     4. decoupage stratifie train 64 % / validation 16 % / test 20 %, graine fixe
-    5. sauvegarde des donnees, des indices et de split_fusion.csv
+    5. sauvegarde des donnees et des indices dans le .npz, et reecriture de split_fusion.csv
+       (le split et le fond blanc sont mis a jour, la provenance est conservee)
 
 Les options d'entrainement (equilibrage, augmentation) ne touchent que le train,
 apres le decoupage : voir preparer_train() ci-dessous. Elles ne modifient pas le fichier .npz.
 
 Utilisation (depuis la racine du repo) :
-    python dataset-img/construire_dataset_fusion.py
-    (option --recadrer : experience archivee, voir dataset-img/DATASET.md)
+    venv/bin/python dataset-img/construire_dataset_fusion.py
+    (reecrit dataset_fusion.npz et split_fusion.csv : ne pas lancer sans raison)
+    (option --recadrer : experience archivee, non utilisee pour le dataset de reference)
 """
 
 import argparse
@@ -35,7 +42,9 @@ PART_BORD_BLANC = 0.8  # une image est a fond blanc si 80 % de son cadre est bla
 
 # Meme ordre que le reste du projet : 0 = plastique, 1 = verre, 2 = metal
 CLASSES = ["plastique", "verre", "metal"]
-CORRESPONDANCE = {"plastic": 0, "glass": 1, "metal": 2}
+
+COLONNES = ["fichier", "classe", "fond_blanc", "split", "ordre", "groupe_similarite", "sha256_rgb32",
+            "archive_source", "chemin_source", "raison_exclusion", "conserve_comme"]
 
 
 def image_vers_vecteur(chemin, recadrer=False):
@@ -59,18 +68,23 @@ def est_fond_blanc(vecteur):
     return (cadre.min(axis=1) > SEUIL_BLANC).mean() > PART_BORD_BLANC
 
 
-def lire_fichiers_retenus(racine):
-    """Renvoie (fichier, classe) pour chaque image qui n'est pas exclue."""
-    exclus = set()
-    with open(os.path.join(racine, "exclusions_validees.csv"), encoding="utf-8") as f:
-        for ligne in csv.DictReader(f):
-            exclus.add(ligne["fichier_exclu"])
-    retenus = []
-    with open(os.path.join(racine, "EcoSort_dataset_fusionne", "manifest.csv"), encoding="utf-8-sig") as f:
-        for ligne in csv.DictReader(f):
-            if ligne["fichier"] not in exclus:
-                retenus.append((ligne["fichier"], ligne["classe"]))
-    return retenus
+def lire_split(chemin):
+    """Renvoie toutes les lignes de split_fusion.csv (images retenues et exclues)."""
+    with open(chemin, encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def chemin_source(dossier_source, ligne):
+    """Chemin de l'image source : dossier_source/<classe>/<nom du fichier>."""
+    return os.path.join(dossier_source, ligne["classe"], os.path.basename(ligne["fichier"]))
+
+
+def ecrire_split_csv(chemin, lignes):
+    """Ecrit split_fusion.csv avec les colonnes de COLONNES."""
+    with open(chemin, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=COLONNES)
+        w.writeheader()
+        w.writerows(lignes)
 
 
 def decouper_stratifie(y, rng):
@@ -121,20 +135,21 @@ def preparer_train(X, y, fond_blanc, rng, equilibrer=False, equilibrer_fond=Fals
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--racine", default="ressources-perso")
+    parser.add_argument("--source", default="dataset-img/source", help="dossier des images sources")
+    parser.add_argument("--csv", default="dataset-img/split_fusion.csv", help="fichier de provenance et de decoupage")
     parser.add_argument("--sortie", default="dataset-img/dataset_fusion.npz")
     parser.add_argument("--recadrer", action="store_true", help="garder le centre de chaque image")
     args = parser.parse_args()
 
-    retenus = lire_fichiers_retenus(args.racine)
-    dossier_images = os.path.join(args.racine, "EcoSort_dataset_fusionne")
-    X = np.array([image_vers_vecteur(os.path.join(dossier_images, f), args.recadrer) for f, _ in retenus])
-    y = np.array([CORRESPONDANCE[c] for _, c in retenus], dtype=np.int32)
-    fichiers = np.array([f for f, _ in retenus])
+    lignes = lire_split(args.csv)
+    retenues = sorted((l for l in lignes if l["split"] != "exclue"), key=lambda l: int(l["ordre"]))
+    fichiers = np.array([l["fichier"] for l in retenues])
+    y = np.array([CLASSES.index(l["classe"]) for l in retenues], dtype=np.int32)
+    X = np.array([image_vers_vecteur(chemin_source(args.source, l), args.recadrer) for l in retenues])
     # Le fond est mesure sur l'image COMPLETE (sans recadrage) : les groupes de fond sont les memes
     # dans la version recadree et la version normale.
-    fond_blanc = np.array([est_fond_blanc(image_vers_vecteur(os.path.join(dossier_images, f), False))
-                           for f, _ in retenus])
+    fond_blanc = np.array([est_fond_blanc(image_vers_vecteur(chemin_source(args.source, l), False))
+                           for l in retenues])
     print(f"Images retenues : {len(y)}  par classe : {np.bincount(y)}")
 
     rng = np.random.default_rng(GRAINE)
@@ -149,13 +164,14 @@ def main():
         fichiers=fichiers, classes=np.array(CLASSES),
         taille=TAILLE, couleur=True, graine=GRAINE, recadre=args.recadrer,
     )
-    dossier_sortie = os.path.dirname(args.sortie)
-    with open(os.path.join(dossier_sortie, "split_fusion.csv"), "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["fichier", "classe", "fond_blanc", "split"])
-        for ensemble, idx in (("train", idx_train), ("validation", idx_val), ("test", idx_test)):
-            for i in idx:
-                w.writerow([fichiers[i], CLASSES[y[i]], bool(fond_blanc[i]), ensemble])
+
+    # split_fusion.csv : lignes retenues (split et fond mis a jour), puis lignes exclues inchangees
+    sortie_csv = []
+    for ensemble, idx in (("train", idx_train), ("validation", idx_val), ("test", idx_test)):
+        for i in idx:
+            sortie_csv.append({**retenues[i], "fond_blanc": bool(fond_blanc[i]), "split": ensemble})
+    sortie_csv += [l for l in lignes if l["split"] == "exclue"]
+    ecrire_split_csv(os.path.join(os.path.dirname(args.sortie), "split_fusion.csv"), sortie_csv)
 
     for nom, idx in (("train", idx_train), ("validation", idx_val), ("test", idx_test)):
         print(f"{nom} : {len(idx)}  par classe : {np.bincount(y[idx])}  fond blanc : {fond_blanc[idx].sum()}")
