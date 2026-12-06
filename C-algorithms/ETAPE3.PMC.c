@@ -271,23 +271,19 @@ erreur:
 }
 
 // BACK-PROPAGATION PHASE
-double calculer_derivee_partielle_loss_par_rapport_au_poids(double derivee_loss_par_rapport_sortie_neurone, double neurone_before)
-{
+double calculer_derivee_partielle_loss_par_rapport_au_poids(double derivee_loss_par_rapport_sortie_neurone, double neurone_before){
     double derivee_neurone_par_rapport_au_poids = neurone_before;
     double derivee_LOSS_par_rapport_au_poids = derivee_loss_par_rapport_sortie_neurone * derivee_neurone_par_rapport_au_poids;
     return derivee_LOSS_par_rapport_au_poids;
 }
-void update_before_layer_weights(int before_layer_index, double **weights_matrice,
-                                 int nb_poids, double learning_rate,
-                                 double *derivees_loss_sortie_neurones,
-                                 double *neurones_layer_before,
-                                 int layer_before_length)
-{
+
+void update_before_layer_weights(int before_layer_index, double **weights_matrice, int nb_poids, double learning_rate, double *derivees_loss_sortie_neurones, double *neurones_layer_before, int layer_before_length){
+    
     if (layer_before_length <= 0 || weights_matrice == NULL ||
         derivees_loss_sortie_neurones == NULL || neurones_layer_before == NULL)
         return;
-    for (int poids = 0; poids < nb_poids; poids++)
-    {
+
+    for (int poids = 0; poids < nb_poids; poids++){
         int current_neurone_index = poids / layer_before_length;
         int before_neurone_index = poids % layer_before_length;
         double derivee_L = derivees_loss_sortie_neurones[current_neurone_index];

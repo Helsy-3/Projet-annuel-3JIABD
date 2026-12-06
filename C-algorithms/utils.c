@@ -64,10 +64,8 @@ int find_strongest_category_by_neurone_score(double *couche_sortie, int output_l
         return -1;
     int promising_neurone_index = 0;
 
-    for (int neurone = 1; neurone < output_length; neurone++)
-    {
-        if (couche_sortie[neurone] > couche_sortie[promising_neurone_index])
-        {
+    for (int neurone = 1; neurone < output_length; neurone++){
+        if (couche_sortie[neurone] > couche_sortie[promising_neurone_index]){
             promising_neurone_index = neurone;
         }
     }
