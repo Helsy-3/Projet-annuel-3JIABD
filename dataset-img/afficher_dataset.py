@@ -1,13 +1,13 @@
 """
 afficher_dataset.py
-Auteur : Helsy  (a completer : nom de chaque membre qui modifie ce fichier)
+Auteur : Fatima (adapte de la version initiale de Helsy pour le dataset couleur)
 
-Affiche le contenu de dataset-img/dataset.npz (genere par prepare_dataset.py) :
-    1. une grille d'exemples par classe, tels que le modele les "voit" (32x32)
-    2. le nombre d'images par classe (train / test)
-    3. l'image moyenne de chaque classe (utile pour reperer un biais)
+Affiche le contenu de dataset-img/dataset_fusion.npz (genere par construire_dataset_fusion.py) :
+    1. une grille d'exemples par classe, tels que le modele les "voit" (32x32 couleur)
+    2. le nombre d'images par classe (train / validation)
+    3. l'image moyenne de chaque classe (utile pour reperer un biais de fond ou de luminosite)
 
-Les figures sont aussi enregistrees en PNG dans dataset-img/figures/
+Les figures sont enregistrees en PNG dans resultats/figures/ (prefixe dataset_, ecrasees a chaque lancement).
 
 Utilisation (depuis la racine du repo) :
     python dataset-img/afficher_dataset.py
@@ -18,8 +18,8 @@ import os
 import matplotlib.pyplot as plt
 import numpy as np
 
-FICHIER = "dataset-img/dataset.npz"
-DOSSIER_FIGURES = "dataset-img/figures"
+FICHIER = "dataset-img/dataset_fusion.npz"
+DOSSIER_FIGURES = "resultats/figures"
 EXEMPLES_PAR_CLASSE = 8
 
 
@@ -40,7 +40,8 @@ def afficher_exemples(X, y, classes, taille, couleur):
         choix = rng.choice(indices, EXEMPLES_PAR_CLASSE, replace=False)
         for colonne, i in enumerate(choix):
             ax = axes[index_classe, colonne]
-            ax.imshow(vecteur_vers_image(X[i], taille, couleur), cmap="gray", vmin=0, vmax=1)
+            ax.imshow(vecteur_vers_image(X[i], taille, couleur),
+                      cmap=None if couleur else "gray", vmin=0, vmax=1)
             ax.set_xticks([])
             ax.set_yticks([])
         axes[index_classe, 0].set_ylabel(nom, fontsize=11, rotation=0, ha="right", va="center")
@@ -49,12 +50,12 @@ def afficher_exemples(X, y, classes, taille, couleur):
     return fig
 
 
-def afficher_repartition(y_train, y_test, classes):
-    """Diagramme en barres : nombre d'images par classe dans train et test."""
+def afficher_repartition(y_train, y_val, classes):
+    """Diagramme en barres : nombre d'images par classe dans train et validation."""
     x = np.arange(len(classes))
     fig, ax = plt.subplots(figsize=(6, 4))
     ax.bar(x - 0.2, np.bincount(y_train), width=0.4, label="train")
-    ax.bar(x + 0.2, np.bincount(y_test), width=0.4, label="test")
+    ax.bar(x + 0.2, np.bincount(y_val), width=0.4, label="validation")
     ax.set_xticks(x)
     ax.set_xticklabels(classes)
     ax.set_ylabel("Nombre d'images")
@@ -72,7 +73,7 @@ def afficher_images_moyennes(X, y, classes, taille, couleur):
     for index_classe, nom in enumerate(classes):
         moyenne = X[y == index_classe].mean(axis=0)
         axes[index_classe].imshow(vecteur_vers_image(moyenne, taille, couleur),
-                                  cmap="gray", vmin=0, vmax=1)
+                                  cmap=None if couleur else "gray", vmin=0, vmax=1)
         axes[index_classe].set_title(f"{nom}\nluminosite moy. = {moyenne.mean():.2f}")
         axes[index_classe].axis("off")
     fig.suptitle("Image moyenne par classe")
@@ -83,21 +84,22 @@ def afficher_images_moyennes(X, y, classes, taille, couleur):
 def main():
     data = np.load(FICHIER)
     X_train, y_train = data["X_train"], data["y_train"]
-    X_test, y_test = data["X_test"], data["y_test"]
+    X_val, y_val = data["X_val"], data["y_val"]
     classes = [str(c) for c in data["classes"]]
     taille = int(data["taille"])
     couleur = bool(data["couleur"])
 
     print(f"Classes : {classes}")
-    print(f"Train : {X_train.shape[0]} images | Test : {X_test.shape[0]} images")
+    print(f"Couleur : {'oui (RVB)' if couleur else 'non (gris)'} | taille : {taille}x{taille}")
+    print(f"Train : {X_train.shape[0]} images | Validation : {X_val.shape[0]} images")
     print(f"Chaque image = vecteur de {X_train.shape[1]} valeurs entre "
           f"{X_train.min():.2f} et {X_train.max():.2f}")
 
     os.makedirs(DOSSIER_FIGURES, exist_ok=True)
     figures = {
-        "exemples.png": afficher_exemples(X_train, y_train, classes, taille, couleur),
-        "repartition.png": afficher_repartition(y_train, y_test, classes),
-        "images_moyennes.png": afficher_images_moyennes(X_train, y_train, classes, taille, couleur),
+        "dataset_exemples.png": afficher_exemples(X_train, y_train, classes, taille, couleur),
+        "dataset_repartition.png": afficher_repartition(y_train, y_val, classes),
+        "dataset_images_moyennes.png": afficher_images_moyennes(X_train, y_train, classes, taille, couleur),
     }
     for nom, fig in figures.items():
         fig.savefig(os.path.join(DOSSIER_FIGURES, nom), dpi=150)

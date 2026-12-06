@@ -7,29 +7,41 @@ __pycache__/
 # Fichiers compiles en C
 *.so
 *.o
+*.dll
+*.exe
 C-algorithms/etape1
 C-algorithms/etape2
 C-algorithms/etape3
+C-algorithms/etape5
+C-algorithms/entrainer_pmc
 
 # Jupyter
 .ipynb_checkpoints/
 
-# Documents personnels / references (local uniquement, pas dans le rendu)
+# Ressources personnelles
 ressources-perso/
 
 # VSCode
 .vscode/
 
-
-*.exe
-*.dll
-# Secrets (cle API)
+# Secrets
 .env
-
-# Dataset Kaggle brut (trop lourd pour git, chacun le telecharge)
-dataset-img/kaggle/
-dataset-img/*.npz
 kaggle.json
 
-# Modeles entraines/sauvegardes (generes par app/entrainer_modele.py, pas du code source)
-app/modeles/
+# Dataset
+dataset-img/kaggle/
+dataset-img/source/
+dataset-img/*.npz
+!dataset-img/dataset_fusion.npz
+
+# Resultats intermediaires
+resultats/poids/
+resultats/courbes/
+resultats/pmc_essais_*.csv
+
+# Modeles preentraines de l'application
+app/modeles/*
+!app/modeles/pmc_final.txt
+!app/modeles/pmc_final.json
+!app/modeles/rbf_*.txt
+!app/modeles/rbf_*.json
