@@ -1,0 +1,19 @@
+{
+ "parametres": {
+  "couches": [
+   32,
+   16
+  ],
+  "learning_rate": 0.001,
+  "epoques_max": 50,
+  "patience": 5,
+  "arret_anticipe": true,
+  "graine": 42,
+  "pretraitement": "2x-1",
+  "empreinte_donnees": "a81b3148be9fc605"
+ },
+ "temps_entrainement_s": 18.07,
+ "epoques_faites": 10,
+ "meilleure_epoque": 5,
+ "fichier_poids": "resultats/poids/hyper_lr0.001_couches32-16_graine42_b1f98a34.txt"
+}

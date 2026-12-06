@@ -1,4 +1,5 @@
 import ctypes
+import json
 import os
 import numpy as np
 from flask import Flask, render_template, jsonify, request
@@ -91,10 +92,19 @@ lib_pmc.pmc_predire.restype = ctypes.c_int
 # CHARGER LE MODELE PMC
 # --------------------------------------------------
 def charger_modele_pmc():
-    chemin = os.path.join(DOSSIER_MODELES, "pmc_weights.txt")
+    chemin = os.path.join(DOSSIER_MODELES, "pmc_final.txt")
+    chemin_json = os.path.join(DOSSIER_MODELES, "pmc_final.json")
     if not os.path.isfile(chemin):
         print("Fichier PMC introuvable :", chemin)
         return None
+    if not os.path.isfile(chemin_json):
+        raise ValueError("Metadonnees du PMC absentes (pmc_final.json).")
+
+    # Les metadonnees doivent correspondre au prétraitement du serveur (2x - 1, entre -1 et 1)
+    with open(chemin_json, "r", encoding="utf-8") as fichier_json:
+        meta = json.load(fichier_json)
+    if meta["parametres"]["pretraitement"] != "2x-1":
+        raise ValueError("Poids PMC prépares avec un autre prétraitement.")
 
     with open(chemin, "r", encoding="utf-8") as fichier:
         lignes = fichier.readlines()
@@ -106,6 +116,8 @@ def charger_modele_pmc():
 
     if dimensions[0] != N_FEATURES or dimensions[-1] != len(NOMS_CLASSES):
         raise ValueError("Architecture PMC incompatible.")
+    if dimensions[1:-1] != meta["parametres"]["couches"]:
+        raise ValueError("Les couches cachees ne correspondent pas aux metadonnees.")
 
     weights = []
     biases = []
@@ -167,8 +179,8 @@ def calculer_scores_pmc(vecteur):
     if vecteur.ndim != 1 or len(vecteur) != dimensions[0]:
         raise ValueError(f"Le PMC attend {dimensions[0]} valeurs en entrée.")
 
-    if not np.isfinite(vecteur).all() or np.any((vecteur < 0) | (vecteur > 1)):
-        raise ValueError("Le vecteur contient des valeurs invalides.")
+    if not np.isfinite(vecteur).all() or np.any((vecteur < -1) | (vecteur > 1)):
+        raise ValueError("Le vecteur contient des valeurs invalides (attendu : entre -1 et 1).")
 
     sorties = np.zeros(dimensions[-1], dtype=np.float64)
 
@@ -347,7 +359,7 @@ def predict():
             "erreur": "Le vecteur doit être une liste non vide."
         }), 400
 
-    if not np.isfinite(vecteur).all() or np.any((vecteur < 0) | (vecteur > 1)):
+    if not np.isfinite(vecteur).all() or np.any((vecteur < -1) | (vecteur > 1)):
         return jsonify({
             "erreur": "Le vecteur contient des valeurs invalides."
         }), 400
@@ -453,7 +465,7 @@ def predict_image():
     try:
         fichier = request.files["image"]
 
-        # Transformer l'image en vecteur de 1024 valeurs
+        # Transformer l'image en vecteur de 3072 valeurs (32x32 pixels, RVB)
         vecteur = image_vers_vecteur(io.BytesIO(fichier.read()))
 
         # Calculer les scores des trois modèles

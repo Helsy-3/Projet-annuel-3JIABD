@@ -1,0 +1,9 @@
+{
+ "k": 8,
+ "epochs": 30,
+ "essais": 3,
+ "pretraitement": "2x-1",
+ "donnees": "train de dataset_fusion.npz",
+ "classe": "plastique",
+ "remarque": "tirage des centres avec rand() non fixe : non reproductible"
+}
