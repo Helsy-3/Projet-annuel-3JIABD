@@ -269,6 +269,7 @@ erreur:
     free(neurones);
     return -1;
 }
+
 // BACK-PROPAGATION PHASE
 double calculer_derivee_partielle_loss_par_rapport_au_poids(double derivee_loss_par_rapport_sortie_neurone, double neurone_before)
 {
@@ -296,23 +297,14 @@ void update_before_layer_weights(int before_layer_index, double **weights_matric
         weights_matrice[before_layer_index][poids] -= learning_rate * gradient;
     }
 }
-void update_before_layer_bias(int before_layer_index, double **all_biases,
-                              int nb_biases, double learning_rate,
-                              double *erreurs_by_layer)
-{
-    for (int i = 0; i < nb_biases; i++)
-    {
+
+void update_before_layer_bias(int before_layer_index, double **all_biases, int nb_biases, double learning_rate, double *erreurs_by_layer){
+    for (int i = 0; i < nb_biases; i++){
         all_biases[before_layer_index][i] -= learning_rate * erreurs_by_layer[i];
     }
 }
-int backpropagation_to_every_layer(double **neurones_by_layer_array,
-                                   int nb_couches,
-                                   int nb_neurones_par_couches[],
-                                   double **weights,
-                                   double **biases_array,
-                                   int target_class,
-                                   double learning_rate)
-{
+
+int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couches, int nb_neurones_par_couches[], double **weights, double **biases_array, int target_class, double learning_rate){
     if (neurones_by_layer_array == NULL ||
         nb_neurones_par_couches == NULL ||
         weights == NULL ||
@@ -323,13 +315,11 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array,
     {
         return -1;
     }
-    for (int couche = 0; couche < nb_couches; couche++)
-    {
+    for (int couche = 0; couche < nb_couches; couche++){
         if (nb_neurones_par_couches[couche] <= 0 || neurones_by_layer_array[couche] == NULL)
             return -1;
     }
-    for (int couche = 0; couche < nb_couches - 1; couche++)
-    {
+    for (int couche = 0; couche < nb_couches - 1; couche++){
         if (weights[couche] == NULL || biases_array[couche] == NULL)
             return -1;
     }
