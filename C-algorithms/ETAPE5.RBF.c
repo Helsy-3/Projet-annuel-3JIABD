@@ -169,7 +169,9 @@ void recursive_train_weights(int K, int dataset_length, int vector_dimensions, d
         }
 
         double mse = total_error / dataset_length;
-        printf("Epoch %d - MSE = %f\n", epoch, mse);
+        // On n'affiche que la derniere epoque : sinon le notebook garde une ligne par epoque
+        if (epoch == epochs - 1)
+            printf("Entrainement termine apres %d epoques - MSE finale = %f\n", epochs, mse);
     }
 }
 
@@ -250,7 +252,7 @@ void RBF(int dataset_rows, int vector_dimensions, double dataset_array[dataset_r
     }
 }
 
-// Sauvegarde les centroides, le gamma et les poids appris dans un fichier texte, pour les reutiliser plus tard sans avoir a ré-entrainer (meme principe que svm_sauvegarder() dans ETAPE4.svm.c).
+// Sauvegarde les centroides, le gamma et les poids appris dans un fichier texte, pour les reutiliser plus tard sans avoir a ré-entrainer.
 int rbf_sauvegarder(const char *chemin, double *centroids, double gamma, double *weights, int K, int vector_dimensions)
 {
     FILE *f = fopen(chemin, "w");
@@ -293,4 +295,10 @@ int rbf_charger(const char *chemin, double *centroids, double *weights, int *K, 
 
     fclose(f);
     return 0;
+}
+
+// Fixe la graine du generateur rand() utilise pour choisir les centres.
+// A appeler une fois avant RBF(), pour que deux lancements donnent les memes centres.
+void definir_graine_rbf(unsigned int graine){
+    srand(graine);
 }

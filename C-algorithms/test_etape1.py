@@ -2,7 +2,7 @@
 test_etape1.py - Teste ETAPE1.basicPerceptron.c depuis Python (ctypes)
 
 Applique le perceptron lineaire sur les 6 cas de tests officiels du prof,
-comme test_etape4.py le fait pour le SVM. Le perceptron etant lineaire, il
+Le perceptron etant lineaire, il
 reussit sur les cas lineaires (Linear Simple, Linear Multiple, Multi Linear
 3 classes) et echoue sur les cas non lineaires (XOR, Cross, Multi Cross) -
 c'est attendu, ca montre justement la limite du modele lineaire.
