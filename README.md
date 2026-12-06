@@ -51,25 +51,27 @@ Fichiers du dossier `dataset-img/` :
 | `afficher_dataset.py` | Exemples, répartition et images moyennes (figures dans `resultats/figures/`) |
 | `test_externe/` | Jeu de test externe, encore vide (voir ci-dessous) |
 
-**Reconstruire le dataset à partir des images sources.** Les images sources ne sont pas dans Git (`dataset-img/source/` est ignoré). Pour les retrouver :
+**Reconstruire le dataset à partir des images sources.** Les images ne sont pas dans Git (`dataset-img/source/` est ignoré). Deux façons de les obtenir :
 
-1. Créer `dataset-img/source/` avec un sous-dossier par classe : `plastique/`, `verre/`, `metal/`.
-2. Y copier les 3 634 images retenues, en gardant leur nom de fichier (par exemple `plastic_0001.jpg` dans `plastique/`, `glass_0001.jpg` dans `verre/`). La liste exacte est dans `dataset-img/split_fusion.csv` : une ligne par image, avec `split` différent de `exclue`. La colonne `chemin_source` donne le chemin dans l'archive d'origine (voir « Sources » ci-dessous).
-3. Lancer : `venv/bin/python dataset-img/construire_dataset_fusion.py`.
+- **Archive ZIP du dossier `source/`** (partagée hors de GitHub, sous réserve des droits de redistribution, voir plus bas) : la décompresser dans `dataset-img/`, ce qui donne `dataset-img/source/plastique/`, `dataset-img/source/verre/` et `dataset-img/source/metal/`.
+- **Depuis Kaggle** : télécharger les deux jeux (liens ci-dessous), puis copier les images retenues dans `dataset-img/source/<classe>/`. Pour chaque ligne de `dataset-img/split_fusion.csv` dont `split` n'est pas `exclue` : le fichier à `chemin_source` dans l'archive d'origine est copié vers `dataset-img/source/<classe>/<nom>`, où `<classe>` est la colonne `classe` et `<nom>` la dernière partie de la colonne `fichier` (par exemple `garbage_classification/plastic/plastic611.jpg` devient `dataset-img/source/plastique/plastic_0001.jpg`). Vérification : 864 fichiers dans `plastique/`, 2 004 dans `verre/`, 766 dans `metal/`, soit 3 634 au total.
 
-Le script lit uniquement `split_fusion.csv` et les images de `dataset-img/source/`. Les lignes `exclue` sont ignorées. Il reconstruit `dataset_fusion.npz` et réécrit `split_fusion.csv` (même contenu). Cette commande réécrit donc les fichiers de référence : ne la lancer que pour une raison précise. Vérification faite : une reconstruction donne un `.npz` identique à celui du dépôt (mêmes tableaux, mêmes indices, mêmes labels, mêmes indicateurs de fond blanc).
+Ensuite, depuis la racine du dépôt :
 
-**Sources.** Les images viennent de deux jeux de données publiés sur Kaggle :
+```bash
+venv/bin/python dataset-img/construire_dataset_fusion.py
+```
 
-- `archive.zip` (3 602 images retenues) : jeu « Garbage Classification » à 12 classes (`garbage_classification/`, dossiers `plastic`, `metal`, `brown-glass`, `green-glass`, `white-glass`, etc.). Le dossier local contient 15 515 images au total, comme le jeu `sumn2u/garbage-classification-v2`. Cette identification reste à confirmer sur la page Kaggle.
-- `archive(1).zip` (32 images retenues : 28 verre, 4 plastique) : dossier `dataset-resized/` à 6 classes, 2 527 images au total (dont 501 « glass »). Ces effectifs correspondent à TrashNet (Feyza Ozkefe, Kaggle `feyzazkefe/trashnet`, dépôt d'origine `garythung/trashnet`).
+Le script lit `dataset-img/split_fusion.csv` et les images de `dataset-img/source/`. Les lignes `exclue` sont ignorées. Il réécrit `dataset_fusion.npz` et `split_fusion.csv` (même contenu) : ne le lancer que pour une raison précise. Vérification faite : une reconstruction donne un `.npz` identique à celui du dépôt (mêmes tableaux, mêmes indices, mêmes labels, mêmes indicateurs de fond blanc).
 
-**Licences : non vérifiées sur Kaggle.** La page Kaggle n'a pas pu être lue (champ licence non accessible depuis l'outil de recherche). Le dépôt GitHub de TrashNet indique la licence MIT, mais c'est à confirmer sur la page Kaggle de chaque jeu avant toute publication du `.npz`.
+**Sources (jeux Kaggle).**
 
-**Points à vérifier avant toute publication :**
+- `archive.zip` (3 602 images retenues) : [mostafaabla/garbage-classification](https://www.kaggle.com/datasets/mostafaabla/garbage-classification). Licence indiquée sur la page : « Database: Open Database, Contents: © Original Authors ».
+- `archive(1).zip` (32 images retenues : 28 verre, 4 plastique) : [feyzazkefe/trashnet](https://www.kaggle.com/datasets/feyzazkefe/trashnet). Licence à relire sur la page Kaggle (non vérifiée ici). Le dépôt d'origine est [garythung/trashnet](https://github.com/garythung/trashnet), indiqué MIT sur GitHub (à confirmer pour la version Kaggle).
 
-- **Licence.** Les licences des deux jeux Kaggle ne sont pas vérifiées (voir « Sources » plus haut). Avant de publier le `.npz` (dérivé des images), il faut lire le champ licence de chaque page Kaggle.
-- **Limite du protocole : découpage par groupe de similarité.** Le découpage est stratifié par classe, pas par groupe de similarité. Deux groupes se retrouvent dans deux ensembles : `glass_1382` (train) et `glass_1159` (test) ont le même groupe, de même que `glass_0050` (validation) et `glass_1211` (test). Le découpage est conservé tel quel, pour ne pas invalider les expériences déjà faites. Cette limite doit être mentionnée dans le rapport.
+**Droits de redistribution.** La licence « Open Database » couvre la base de données ; le contenu (les images) reste © de ses auteurs d'origine. Tant que ces droits ne sont pas vérifiés, le `.npz` et l'archive ZIP des images ne doivent pas être publiés sur GitHub. Le partage entre membres de l'équipe reste à décider au cas par cas.
+
+**Limite du protocole : découpage par groupe de similarité.** Le découpage est stratifié par classe, pas par groupe de similarité. Deux groupes se retrouvent dans deux ensembles : `glass_1382` (train) et `glass_1159` (test) ont le même groupe, de même que `glass_0050` (validation) et `glass_1211` (test). Le découpage est conservé tel quel, pour ne pas invalider les expériences déjà faites. Cette limite doit être mentionnée dans le rapport.
 
 Le jeu de test externe sert à une seule évaluation finale, sur des photos inédites. Il est prévu dans `dataset-img/test_externe/` (encore vide). Aucun script d'entraînement ne le lit. Le jeu de test interne a été utilisé une seule fois, sur un modèle déjà choisi, et n'a servi à aucune sélection ; ses chiffres ne figurent pas dans ce dépôt.
 
