@@ -117,14 +117,17 @@ int train_PMC(double *dataset, int dataset_length, int *predictions_by_categorie
         learning_rate <= 0.0){
         return -1;
     }
+
     for (int couche = 0; couche < nb_couches; couche++){
         if (nb_neurones_par_couches[couche] <= 0)
             return -1;
     }
+
     for (int couche = 0; couche < nb_couches - 1; couche++){
         if (weights[couche] == NULL || biases[couche] == NULL)
             return -1;
     }
+
     int output_length = nb_neurones_par_couches[nb_couches - 1];
     for (int picture = 0; picture < dataset_length; picture++){
         if (predictions_by_categories[picture] < 0 ||
@@ -132,14 +135,18 @@ int train_PMC(double *dataset, int dataset_length, int *predictions_by_categorie
             return -1;
         }
     }
+
     // Étape 1 : allouer les neurones de chaque couche.
     double **neurones_by_layer_array = malloc(nb_couches * sizeof(double *));
+    
     if (neurones_by_layer_array == NULL)
         return -1;
-    if (init_couches_cachees_by_layer(nb_couches, nb_neurones_par_couches, neurones_by_layer_array) != 0){
+    
+        if (init_couches_cachees_by_layer(nb_couches, nb_neurones_par_couches, neurones_by_layer_array) != 0){
         free(neurones_by_layer_array);
         return -1;
     }
+
     int nombre_neurones_par_couche = nb_neurones_par_couches[0];
 
     // Étape 2 : entraînement.
@@ -160,17 +167,15 @@ int train_PMC(double *dataset, int dataset_length, int *predictions_by_categorie
             }
         }
     }
+    
     // Étape 3 : compter les bonnes prédictions après l'entraînement.
     int nombre_bonnes_predictions = 0;
-    for (int picture = 0; picture < dataset_length; picture++)
-    {
-        for (int neurone = 0; neurone < nombre_neurones_par_couche; neurone++)
-        {
+    for (int picture = 0; picture < dataset_length; picture++){
+        for (int neurone = 0; neurone < nombre_neurones_par_couche; neurone++){
             neurones_by_layer_array[0][neurone] =
                 dataset[picture * nombre_neurones_par_couche + neurone];
         }
-        for (int couche_index = 1; couche_index < nb_couches; couche_index++)
-        {
+        for (int couche_index = 1; couche_index < nb_couches; couche_index++){
             calculer_single_layer_output(
                 nb_neurones_par_couches[couche_index - 1],
                 nb_neurones_par_couches[couche_index],
