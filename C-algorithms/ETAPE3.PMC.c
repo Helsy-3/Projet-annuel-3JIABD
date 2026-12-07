@@ -103,10 +103,10 @@ void calculer_single_layer_output(int layer_before_length, int current_layer_len
 int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couches, int nb_neurones_par_couches[], double **weights,double **biases_array, int target_class, double learning_rate);
 
 // TRAINING PHASE
-int train_PMC(double *dataset, int dataset_length, int *predictions_by_categories, int nb_couches, int nb_neurones_par_couches[], double **weights, double **biases,  int epochs, double learning_rate){
+int train_PMC(double *X, int dataset_length, int *Y, int nb_couches, int nb_neurones_par_couches[], double **weights, double **biases,  int epochs, double learning_rate){
     
-    if (dataset == NULL ||
-        predictions_by_categories == NULL ||
+    if (X == NULL ||
+        Y == NULL ||
         nb_neurones_par_couches == NULL ||
         weights == NULL ||
         biases == NULL ||
@@ -129,13 +129,7 @@ int train_PMC(double *dataset, int dataset_length, int *predictions_by_categorie
     }
 
     int output_length = nb_neurones_par_couches[nb_couches - 1];
-    for (int picture = 0; picture < dataset_length; picture++){
-        if (predictions_by_categories[picture] < 0 ||
-            predictions_by_categories[picture] >= output_length){
-            return -1;
-        }
-    }
-
+   
     // Étape 1 : allouer les neurones de chaque couche.
     double **neurones_by_layer_array = malloc(nb_couches * sizeof(double *));
     
@@ -153,12 +147,12 @@ int train_PMC(double *dataset, int dataset_length, int *predictions_by_categorie
     for (int epoch = 0; epoch < epochs; epoch++){
         for (int picture = 0; picture < dataset_length; picture++){
             for (int neurone = 0; neurone < nombre_neurones_par_couche; neurone++){
-                neurones_by_layer_array[0][neurone] = dataset[picture * nombre_neurones_par_couche + neurone];
+                neurones_by_layer_array[0][neurone] = X[picture * nombre_neurones_par_couche + neurone];
             }
             for (int couche_index = 1; couche_index < nb_couches; couche_index++){
                 calculer_single_layer_output(nb_neurones_par_couches[couche_index - 1], nb_neurones_par_couches[couche_index], neurones_by_layer_array[couche_index - 1], neurones_by_layer_array[couche_index], NULL, weights[couche_index - 1], biases[couche_index - 1]);
             }
-            if (backpropagation_to_every_layer(neurones_by_layer_array, nb_couches, nb_neurones_par_couches, weights, biases, predictions_by_categories[picture], learning_rate) != 0){
+            if (backpropagation_to_every_layer(neurones_by_layer_array, nb_couches, nb_neurones_par_couches, weights, biases, Y[picture], learning_rate) != 0){
                 for (int couche = 0; couche < nb_couches; couche++){
                     free(neurones_by_layer_array[couche]);
                 }
@@ -173,7 +167,7 @@ int train_PMC(double *dataset, int dataset_length, int *predictions_by_categorie
     for (int picture = 0; picture < dataset_length; picture++){
         for (int neurone = 0; neurone < nombre_neurones_par_couche; neurone++){
             neurones_by_layer_array[0][neurone] =
-                dataset[picture * nombre_neurones_par_couche + neurone];
+                X[picture * nombre_neurones_par_couche + neurone];
         }
         for (int couche_index = 1; couche_index < nb_couches; couche_index++){
             calculer_single_layer_output(
@@ -185,7 +179,7 @@ int train_PMC(double *dataset, int dataset_length, int *predictions_by_categorie
                 weights[couche_index - 1],
                 biases[couche_index - 1]);
         }
-        if (find_strongest_category_by_neurone_score(neurones_by_layer_array[nb_couches - 1], output_length) == predictions_by_categories[picture])
+        if (find_strongest_category_by_neurone_score(neurones_by_layer_array[nb_couches - 1], output_length) == Y[picture])
         {
             nombre_bonnes_predictions++;
         }
@@ -298,22 +292,12 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couc
         biases_array == NULL ||
         nb_couches < 2 ||
         !isfinite(learning_rate) ||
-        learning_rate <= 0.0)
-    {
+        learning_rate <= 0.0){
         return -1;
     }
-    for (int couche = 0; couche < nb_couches; couche++){
-        if (nb_neurones_par_couches[couche] <= 0 || neurones_by_layer_array[couche] == NULL)
-            return -1;
-    }
-    for (int couche = 0; couche < nb_couches - 1; couche++){
-        if (weights[couche] == NULL || biases_array[couche] == NULL)
-            return -1;
-    }
+
     int output_layer = nb_couches - 1;
     int output_length = nb_neurones_par_couches[output_layer];
-    if (target_class < 0 || target_class >= output_length)
-        return -1;
 
     // Étape 1 : allocation des erreurs par couche.
     double **erreurs_by_layer = calloc(nb_couches, sizeof(double *));
@@ -325,20 +309,28 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couc
         if (erreurs_by_layer[couche] == NULL)
             goto erreur;
     }
+
     // Étape 2 : calculer l'erreur de sortie.
     // Loss = 1/2 * (prediction - cible)^2, avec prediction = tanh(somme).
     // dLoss/dSomme = (prediction - cible) * (1 - prediction^2).
     // Cibles dans la plage de tanh : +1 pour la bonne classe, -1 sinon.
-    for (int neurone = 0; neurone < output_length; neurone++) {
+    
+    for (int neurone_index = 0; neurone_index < output_length; neurone_index++) {
         double cible;
-        if(neurone == target_class){
+
+        // est-ce que ce neurone est celui de la bonne classe?
+        // si oui, sa cible est +1
+        // sinon, elle est -1
+        if(neurone_index == target_class){
             cible = 1.0;
         } else {
             cible = -1.0;
         }
-        double sortie = neurones_by_layer_array[output_layer][neurone];
-        erreurs_by_layer[output_layer][neurone] = (sortie - cible) * (1.0 - sortie * sortie);
+
+        double sortie_neurone = neurones_by_layer_array[output_layer][neurone_index];
+        erreurs_by_layer[output_layer][neurone_index] = (sortie_neurone - cible) * (1.0 - sortie_neurone * sortie_neurone);
     }
+    
     // Étape 3 : propager les erreurs vers les couches cachées.
     for (int couche = nb_couches - 2; couche >= 1; couche--){
         int current_layer_length = nb_neurones_par_couches[couche];
