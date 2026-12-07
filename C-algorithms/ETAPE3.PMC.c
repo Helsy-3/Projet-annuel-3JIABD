@@ -92,11 +92,6 @@ void calculer_single_layer_output(int layer_before_length, int current_layer_len
             int poids_index = current_neurone_index * layer_before_length + neurone_before_index;
             current_neurone_output += neurone_layer_before[neurone_before_index] * before_layer_weight[poids_index];
         }
-        // Fonction d'activation tanh : sans elle, le réseau reste linéaire
-        // (une composition de couches linéaires est une seule couche linéaire).
-        // tanh est une courbe en S qui écrase les valeurs entre −1 et +1. 
-        // Grâce à cette « cassure », chaque couche apporte quelque chose de nouveau, 
-        // et en combinant plusieurs neurones le réseau peut dessiner des frontières courbes. 
         current_neurone_output = tanh(current_neurone_output);
         current_layer_neurones[current_neurone_index] = current_neurone_output;
         if (output_layer != NULL)
@@ -105,22 +100,11 @@ void calculer_single_layer_output(int layer_before_length, int current_layer_len
 }
 
 // Déclaration anticipée de la fonction de rétropropagation.
-int backpropagation_to_every_layer(double **neurones_by_layer_array,
-                                   int nb_couches,
-                                   int nb_neurones_par_couches[],
-                                   double **weights,
-                                   double **biases_array,
-                                   int target_class,
-                                   double learning_rate);
+int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couches, int nb_neurones_par_couches[], double **weights,double **biases_array, int target_class, double learning_rate);
+
 // TRAINING PHASE
-int train_PMC(double *dataset, int dataset_length,
-              int *predictions_by_categories,
-              int nb_couches,
-              int nb_neurones_par_couches[],
-              double **weights,
-              double **biases,
-              int epochs,
-              double learning_rate){
+int train_PMC(double *dataset, int dataset_length, int *predictions_by_categories, int nb_couches, int nb_neurones_par_couches[], double **weights, double **biases,  int epochs, double learning_rate){
+    
     if (dataset == NULL ||
         predictions_by_categories == NULL ||
         nb_neurones_par_couches == NULL ||
@@ -157,6 +141,7 @@ int train_PMC(double *dataset, int dataset_length,
         return -1;
     }
     int nombre_neurones_par_couche = nb_neurones_par_couches[0];
+
     // Étape 2 : entraînement.
     for (int epoch = 0; epoch < epochs; epoch++){
         for (int picture = 0; picture < dataset_length; picture++){
@@ -301,6 +286,7 @@ void update_before_layer_bias(int before_layer_index, double **all_biases, int n
 }
 
 int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couches, int nb_neurones_par_couches[], double **weights, double **biases_array, int target_class, double learning_rate){
+    
     if (neurones_by_layer_array == NULL ||
         nb_neurones_par_couches == NULL ||
         weights == NULL ||
@@ -323,12 +309,13 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couc
     int output_length = nb_neurones_par_couches[output_layer];
     if (target_class < 0 || target_class >= output_length)
         return -1;
+
     // Étape 1 : allocation des erreurs par couche.
     double **erreurs_by_layer = calloc(nb_couches, sizeof(double *));
     if (erreurs_by_layer == NULL)
         return -1;
-    for (int couche = 1; couche < nb_couches; couche++)
-    {
+
+    for (int couche = 1; couche < nb_couches; couche++){
         erreurs_by_layer[couche] = malloc(nb_neurones_par_couches[couche] * sizeof(double));
         if (erreurs_by_layer[couche] == NULL)
             goto erreur;
@@ -337,22 +324,23 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couc
     // Loss = 1/2 * (prediction - cible)^2, avec prediction = tanh(somme).
     // dLoss/dSomme = (prediction - cible) * (1 - prediction^2).
     // Cibles dans la plage de tanh : +1 pour la bonne classe, -1 sinon.
-    for (int neurone = 0; neurone < output_length; neurone++)
-    {
-        double cible = (neurone == target_class) ? 1.0 : -1.0;
+    for (int neurone = 0; neurone < output_length; neurone++) {
+        double cible;
+        if(neurone == target_class){
+            cible = 1.0;
+        } else {
+            cible = -1.0;
+        }
         double sortie = neurones_by_layer_array[output_layer][neurone];
         erreurs_by_layer[output_layer][neurone] = (sortie - cible) * (1.0 - sortie * sortie);
     }
     // Étape 3 : propager les erreurs vers les couches cachées.
-    for (int couche = nb_couches - 2; couche >= 1; couche--)
-    {
+    for (int couche = nb_couches - 2; couche >= 1; couche--){
         int current_layer_length = nb_neurones_par_couches[couche];
         int next_layer_length = nb_neurones_par_couches[couche + 1];
-        for (int neurone = 0; neurone < current_layer_length; neurone++)
-        {
+        for (int neurone = 0; neurone < current_layer_length; neurone++){
             double erreur = 0.0;
-            for (int next_neurone = 0; next_neurone < next_layer_length; next_neurone++)
-            {
+            for (int next_neurone = 0; next_neurone < next_layer_length; next_neurone++){
                 int poids_index = next_neurone * current_layer_length + neurone;
                 erreur += weights[couche][poids_index] * erreurs_by_layer[couche + 1][next_neurone];
             }
