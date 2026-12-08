@@ -5,6 +5,14 @@
 #include <time.h>
 #include "utils.h"
 
+// Renvoie un nombre à virgule au hasard entre min et max.
+// rand() donne un entier entre 0 et RAND_MAX : on le divise par RAND_MAX
+// pour obtenir un nombre entre 0 et 1, puis on l'étire entre min et max.
+double nombre_aleatoire(double min, double max){
+    double entre_0_et_1 = (double)rand() / RAND_MAX;
+    return min + entre_0_et_1 * (max - min);
+}
+
 // INIT PHASE
 double *init_biais_by_layer(int nb_neurones_current_layer){
     if (nb_neurones_current_layer <= 0)
@@ -12,8 +20,10 @@ double *init_biais_by_layer(int nb_neurones_current_layer){
     double *bias_array = malloc(nb_neurones_current_layer * sizeof(double));
     if (bias_array == NULL)
         return NULL;
+    // Biais aléatoires entre -0.5 et 0.5 : des biais variés placent les neurones
+    // à des endroits différents, pour qu'ils n'apprennent pas tous la même chose.
     for (int i = 0; i < nb_neurones_current_layer; i++){
-        bias_array[i] = ((double)rand() / RAND_MAX - 0.5) * 0.2;
+        bias_array[i] = nombre_aleatoire(-0.5, 0.5);
     }
     return bias_array;
 }
@@ -26,8 +36,15 @@ double *init_poids_by_layer(int before_layer_neurones_number, int next_layer_neu
     double *weight_array = malloc(weight_number * sizeof(double));
     if (weight_array == NULL)
         return NULL;
+    // Initialisation de Xavier : poids aléatoires entre -1/sqrt(n) et +1/sqrt(n),
+    // avec n = nombre de neurones de la couche d'avant.
+    // - Trop petits (ex : +-0.1) : tous les neurones calculent presque la même chose,
+    //   le réseau reste bloqué (c'était le cas sur XOR).
+    // - Trop grands : la somme pondérée explose, tanh sature à +-1 et le gradient
+    //   devient nul (problème pour les images, qui ont des milliers d'entrées).
+    double limite = 1.0 / sqrt((double)before_layer_neurones_number);
     for (int i = 0; i < weight_number; i++){
-        weight_array[i] = ((double)rand() / RAND_MAX - 0.5) * 0.2;
+        weight_array[i] = nombre_aleatoire(-limite, limite);
     }
     return weight_array;
 }

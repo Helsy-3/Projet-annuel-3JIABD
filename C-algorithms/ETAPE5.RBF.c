@@ -138,7 +138,7 @@ void compute_dot_proximity_to_centroids(int vector_dimensions, double dot[vector
 
 
 /* ETAPE 4 : Entrainer les poids rétro-activement */
-void recursive_train_weights(int K, int dataset_length, int vector_dimensions, double dataset_array[dataset_length][vector_dimensions], double target_predictions[dataset_length], double centroids_array[K][vector_dimensions], double gamma, double weights[K], double learning_rate,int epochs){
+void recursive_train_weights(int K, int dataset_length, int vector_dimensions, double dataset_array[dataset_length][vector_dimensions], double target_predictions[dataset_length], double centroids_array[K][vector_dimensions], double gamma, double weights[K], double learning_rate, int epochs){
     double dot_proximity_to_centroids[K];
 
     for (int epoch = 0; epoch < epochs; epoch++){
