@@ -413,29 +413,6 @@ erreur:
     return -1;
 }
 
-int train_pmc_dataset(
-    double *dataset,
-    int *classes,
-    int dataset_length,
-    int nb_couches,
-    int *dimensions,
-    double **weights,
-    double **biases,
-    int epochs,
-    double learning_rate)
-{
-    return train_PMC(
-        dataset,
-        dataset_length,
-        classes,
-        nb_couches,
-        dimensions,
-        weights,
-        biases,
-        epochs,
-        learning_rate);
-}
-
 // SAVE PHASE
 int pmc_sauvegarder(const char *chemin, int nb_couches, int nb_neurones_par_couches[], double **weights, double **biases)
 {

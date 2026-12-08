@@ -1,134 +1,159 @@
 # Projet annuel 
 
-## Mode d'emploi (version intermédiaire)
+## Mode d'emploi
 
-Cette partie explique comment on fait tourner le projet à partir du dépôt Git, sans avoir besoin des photos d'origine ni des poids intermédiaires.
+Toutes les commandes se lancent depuis la **racine du projet** (le dossier qui contient `projet.ipynb`, `app/` et `C-algorithms/`), sauf indication contraire. Les commandes sont identiques sous Ubuntu et sous Mac, sauf la première installation.
 
-### 1. Ce qu'il faut installer
+### 1. Installer les outils (une seule fois)
 
-- Python 3 et un compilateur C (`gcc`).
-- Les bibliothèques Python du fichier `requirements.txt` (numpy, matplotlib, Pillow, scikit-learn, Flask, ...).
+- **Ubuntu** : `sudo apt install python3 python3-venv gcc`
+- **Mac** : installer les outils de ligne de commande Xcode avec `xcode-select --install`. Ils fournissent `gcc` (en réalité Clang : les commandes restent les mêmes). Python 3 depuis python.org ou Homebrew.
+- **VS Code** : extensions « Python » et « Jupyter ».
+
+### 2. Créer l'environnement Python
+
+Depuis la racine du projet :
 
 ```bash
 python3 -m venv venv
-venv/bin/pip install -r requirements.txt
+source venv/bin/activate
+pip install -r requirements.txt
 ```
 
-### 2. Compiler les bibliothèques C
+- `source venv/bin/activate` : à refaire dans chaque nouveau terminal. Le préfixe `(venv)` doit apparaître.
+- Chaque membre crée son propre dossier `venv/` ; ne pas copier celui d'un autre ordinateur.
 
-Le notebook et le serveur chargent les bibliothèques C avec `ctypes`. Les fichiers `.so` ne sont pas dans Git : il faut les compiler une fois, depuis la racine du projet.
+### 3. Compiler les bibliothèques C
+
+Depuis la racine du projet (même commandes sous Ubuntu et Mac) :
 
 ```bash
 gcc -Wall -O2 -shared -fPIC C-algorithms/ETAPE1.basicPerceptron.c -o C-algorithms/ETAPE1.basicPerceptron.so -lm
-gcc -Wall -O2 -shared -fPIC C-algorithms/ETAPE2.xor.c -o C-algorithms/ETAPE2.xor.so -lm
+gcc -Wall -O2 -shared -fPIC C-algorithms/ETAPE2.xor.c C-algorithms/ETAPE1.basicPerceptron.c -o C-algorithms/ETAPE2.xor.so -lm
 gcc -Wall -O2 -shared -fPIC C-algorithms/ETAPE3.multiLayersPerceptron.c C-algorithms/utils.c -o C-algorithms/ETAPE3.multiLayersPerceptron.so -lm
 gcc -Wall -O2 -shared -fPIC C-algorithms/ETAPE5.RBF.c C-algorithms/utils.c -o C-algorithms/ETAPE5.RBF.so -lm
 ```
 
-- `-shared -fPIC` : on crée une bibliothèque partagée que Python peut charger (voir la section « UTILS » plus bas).
-- `-O2` : optimisation du compilateur.
-- `utils.c` est nécessaire pour l'étape 3 et l'étape 5, qui l'utilisent.
+- `ETAPE2.xor.c` appelle la fonction du perceptron simple : il faut donc aussi compiler `ETAPE1.basicPerceptron.c` avec lui.
+- Les fichiers `.so` ne sont pas dans Git : à recompiler sur chaque machine, et après chaque modification d'un fichier `.c`.
+- La compilation sur Mac n'a pas encore été testée sur la machine du projet. En cas de `gcc: command not found`, relancer `xcode-select --install`.
 
-### 3. Le dataset
+### 4. Préparer les images
 
-Un seul dataset sert à tout le projet : `dataset-img/dataset_fusion.npz`. Les photos d'origine ne sont pas dans le dépôt, et on n'en a pas besoin pour lancer le projet.
+Les images ne sont pas dans Git. Le dossier attendu est :
 
-- 3 634 images retenues, en RVB 32 × 32 pixels (3 072 valeurs par image).
-- Trois classes, dans cet ordre : 0 = plastique, 1 = verre, 2 = métal.
-- Les valeurs sont stockées entre 0 et 1. Le notebook et le serveur appliquent ensuite `2x - 1` (fonction `normaliser_pixels` de `C-algorithms/donnees_reelles.py`).
-- Découpage fixe, graine 42, stratifié par classe : 2 325 images d'entraînement, 582 de validation, 727 de test. Le test est déjà consommé : il ne sert plus à choisir un modèle.
-- Un indicateur « fond blanc » est calculé pour chaque image (plus de 80 % des pixels du bord sont presque blancs). Il sert à mesurer les résultats séparément sur les fonds blancs et non blancs.
-
-**Provenance.** Les images viennent de deux archives (`archive.zip` et `archive(1).zip`). Sur 3 656 images inventoriées, 22 ont été exclues : doublons visuels confirmés, une seule image gardée par groupe. `dataset-img/split_fusion.csv` donne, pour chaque image, la classe, le découpage, le groupe de similarité, le hash SHA-256 et l'archive d'origine. Les 22 images exclues y figurent avec `split = exclue` et la raison de l'exclusion. Elles ne sont utilisées nulle part.
-
-Fichiers du dossier `dataset-img/` :
-
-| Fichier | Rôle |
-|---|---|
-| `dataset_fusion.npz` | Données, indices du découpage, indicateur de fond blanc |
-| `split_fusion.csv` | Traçabilité : provenance et découpage de chaque image |
-| `construire_dataset_fusion.py` | Construit le `.npz` et le CSV à partir des images sources |
-| `afficher_dataset.py` | Exemples, répartition et images moyennes (figures dans `resultats/figures/`) |
-| `test_externe/` | Jeu de test externe, encore vide (voir ci-dessous) |
-
-**Reconstruire le dataset à partir des images sources.** Les images ne sont pas dans Git (`dataset-img/source/` est ignoré). Deux façons de les obtenir :
-
-- **Archive ZIP du dossier `source/`** (partagée hors de GitHub, sous réserve des droits de redistribution, voir plus bas) : la décompresser dans `dataset-img/`, ce qui donne `dataset-img/source/plastique/`, `dataset-img/source/verre/` et `dataset-img/source/metal/`.
-- **Depuis Kaggle** : télécharger les deux jeux (liens ci-dessous), puis copier les images retenues dans `dataset-img/source/<classe>/`. Pour chaque ligne de `dataset-img/split_fusion.csv` dont `split` n'est pas `exclue` : le fichier à `chemin_source` dans l'archive d'origine est copié vers `dataset-img/source/<classe>/<nom>`, où `<classe>` est la colonne `classe` et `<nom>` la dernière partie de la colonne `fichier` (par exemple `garbage_classification/plastic/plastic611.jpg` devient `dataset-img/source/plastique/plastic_0001.jpg`). Vérification : 864 fichiers dans `plastique/`, 2 004 dans `verre/`, 766 dans `metal/`, soit 3 634 au total.
-
-Ensuite, depuis la racine du dépôt :
-
-```bash
-venv/bin/python dataset-img/construire_dataset_fusion.py
+```
+dataset-img/source/plastique/   766 images
+dataset-img/source/verre/       766 images
+dataset-img/source/metal/       766 images
 ```
 
-Le script lit `dataset-img/split_fusion.csv` et les images de `dataset-img/source/`. Les lignes `exclue` sont ignorées. Il réécrit `dataset_fusion.npz` et `split_fusion.csv` (même contenu) : ne le lancer que pour une raison précise. Vérification faite : une reconstruction donne un `.npz` identique à celui du dépôt (mêmes tableaux, mêmes indices, mêmes labels, mêmes indicateurs de fond blanc).
+Le dataset est équilibré : 766 images par catégorie (la classe la moins représentée, le métal, fixe la taille). La sélection des images gardées a été faite une fois, avec la graine 42, en répartissant les choix entre des groupes d'images visuellement proches. Les images retirées ne sont pas dans le dépôt. La liste des décisions est dans `ressources-perso/selection_equilibrage_2026-12-08.csv`.
+
+Pour les obtenir, soit décompresser dans `dataset-img/` l'archive ZIP partagée (elle contient `source/`), soit télécharger les jeux Kaggle ci-dessous et copier les images dans ces trois dossiers, puis équilibrer à 766 par catégorie.
+
+Contrôle (depuis la racine) : `ls dataset-img/source/plastique | wc -l` doit donner 766.
+
+Le code lit ce dossier (`C-algorithms/donnees_reelles.py`) :
+- images RVB redimensionnées en carré (`TAILLE = 32`, filtre LANCZOS), puis valeurs entre -1 et 1 (`2x - 1`) ;
+- découpage stratifié par catégorie : 64 % entraînement, 16 % validation, 20 % test, graine 42 ;
+- le jeu de test n'est pas utilisé par le notebook : il est réservé à l'évaluation finale.
+
+Pour remplacer le dataset en gardant la même structure (`dataset-img/source/plastique/`, `verre/`, `metal/`) : aucun changement de code n'est nécessaire, car le chargeur lit toutes les images de chaque dossier et le découpage est stratifié. Il faut ensuite relancer le notebook (`Restart Kernel` puis `Run All`), puis exporter les nouveaux modèles (section 5) : les fichiers de `app/modeles/` ne correspondent qu'au dataset avec lequel ils ont été entraînés. Pour un dataset avec d'autres catégories ou une autre taille : modifier `DOSSIER_IMAGES`, `NOMS_CLASSES` et `TAILLE` dans `donnees_reelles.py`, et le serveur (`app/server.py`) doit suivre.
 
 **Sources (jeux Kaggle).**
 
-- `archive.zip` (3 602 images retenues) : [mostafaabla/garbage-classification](https://www.kaggle.com/datasets/mostafaabla/garbage-classification). Licence indiquée sur la page : « Database: Open Database, Contents: © Original Authors ».
-- `archive(1).zip` (32 images retenues : 28 verre, 4 plastique) : [feyzazkefe/trashnet](https://www.kaggle.com/datasets/feyzazkefe/trashnet). Licence à relire sur la page Kaggle (non vérifiée ici). Le dépôt d'origine est [garythung/trashnet](https://github.com/garythung/trashnet), indiqué MIT sur GitHub (à confirmer pour la version Kaggle).
+- `archive.zip` (3 602 images retenues) : [mostafaabla/garbage-classification](https://www.kaggle.com/datasets/mostafaabla/garbage-classification). Licence indiquée : « Database: Open Database, Contents: © Original Authors ».
+- `archive(1).zip` (32 images retenues : 28 verre, 4 plastique) : [feyzazkefe/trashnet](https://www.kaggle.com/datasets/feyzazkefe/trashnet). Licence à relire sur la page Kaggle (non vérifiée ici). Dépôt d'origine : [garythung/trashnet](https://github.com/garythung/trashnet), indiqué MIT sur GitHub.
 
-**Droits de redistribution.** La licence « Open Database » couvre la base de données ; le contenu (les images) reste © de ses auteurs d'origine. Tant que ces droits ne sont pas vérifiés, le `.npz` et l'archive ZIP des images ne doivent pas être publiés sur GitHub. Le partage entre membres de l'équipe reste à décider au cas par cas.
+**Droits de redistribution.** La licence « Open Database » couvre la base de données ; les images restent © de leurs auteurs. Tant que ces droits ne sont pas vérifiés, les images ne doivent pas être publiées sur GitHub.
 
-**Limite du protocole : découpage par groupe de similarité.** Le découpage est stratifié par classe, pas par groupe de similarité. Deux groupes se retrouvent dans deux ensembles : `glass_1382` (train) et `glass_1159` (test) ont le même groupe, de même que `glass_0050` (validation) et `glass_1211` (test). Le découpage est conservé tel quel, pour ne pas invalider les expériences déjà faites. Cette limite doit être mentionnée dans le rapport.
+**Ancienne fusion.** Les fichiers de l'ancienne fusion (`dataset_fusion.npz`, `split_fusion.csv`, `construire_dataset_fusion.py`, `afficher_dataset.py`) et le dossier `test_externe/` ont été retirés du dépôt le 8/12/2026 : ils ne sont plus utilisés. Ils sont archivés localement (hors Git).
 
-Le jeu de test externe sert à une seule évaluation finale, sur des photos inédites. Il est prévu dans `dataset-img/test_externe/` (encore vide). Aucun script d'entraînement ne le lit. Le jeu de test interne a été utilisé une seule fois, sur un modèle déjà choisi, et n'a servi à aucune sélection ; ses chiffres ne figurent pas dans ce dépôt.
+**Limite du protocole.** Le découpage est stratifié par catégorie, pas par groupe de similarité : des photos très proches peuvent se retrouver dans des ensembles différents. Cette limite doit être mentionnée dans le rapport.
 
-### 4. Lancer le notebook
+### 5. Ouvrir et exécuter le notebook (VS Code)
 
-Ouvrir `projet.ipynb` dans VS Code (ou Jupyter), puis « Exécuter tout ». Le notebook :
+1. Dans VS Code, ouvrir le dossier du projet (`File > Open Folder`), puis ouvrir `projet.ipynb`.
+2. Choisir l'interpréteur : en haut à droite du notebook, `Select Kernel` > `Python Environments` > celui du dossier `venv` (`venv/bin/python`).
+3. Relancer proprement : menu `Kernel` > `Restart Kernel`, puis `Run All` (ou `Run` > `Run All Cells`).
+4. L'ordre des sections : données, fonctions communes, perceptron, XOR, PMC, RBF, export, comparaison.
 
-- charge le dataset, puis les bibliothèques C compilées à l'étape 2 ;
-- entraîne le perceptron, le XOR, le PMC et le RBF, et compare les modèles sur la **validation** ;
-- sauvegarde les poids dans `resultats/poids/`. Au lancement suivant, il les recharge si les paramètres n'ont pas changé. Sinon il réentraîne (il n'y a pas de rechargement silencieux d'anciens poids) ;
-- prend environ 20 minutes au premier lancement (ordre de grandeur, la grille RBF est la plus longue). Les lancements suivants sont plus rapides, puisque les poids sont rechargés.
+Chaque modèle a une cellule **PARAMÈTRES** (learning rate, nombre de couches et de neurones, époques, arrêt anticipé, nombre de centres, gamma...). Pour tester une valeur : modifier la cellule, puis relancer cette cellule et les suivantes.
 
-Les paramètres à modifier pour une expérience sont regroupés en haut du notebook (learning rate, nombre d'époques, couches cachées, nombre de centres du RBF...).
+- Durée : les entraînements prennent plusieurs minutes. La durée complète n'a pas été mesurée sur les paramètres par défaut.
+- Poids sauvegardés pendant les expériences : `resultats/essais/` (PMC : `.txt` et `.json` ; RBF : un `.txt` par catégorie). Ces fichiers ne sont pas dans Git et ne remplacent rien dans l'application.
 
-Le test n'est plus utilisé pour choisir un modèle. Les cellules qui l'évaluaient sont désactivées par défaut (`EVALUER_TEST_HISTORIQUE = False`).
+**Réentraîner le RBF retenu (K = 16) et sauvegarder ses poids.** Le notebook est réglé sur `K_RBF = 16` (cellule « PARAMETRES DU RBF » : gamma ×1, learning rate 0,01, 30 époques). Le PMC (`[32, 16]`, learning rate 0,001, arrêt anticipé) et le perceptron (learning rate 0,01) ne changent pas.
 
-### 5. Lancer l'application
+Pour ne relancer que le RBF sans tout refaire (dans l'ordre) :
 
-L'application a deux morceaux : un serveur qui charge les modèles, et un client (ou une page web) qui envoie une photo.
+1. si le noyau vient d'être redémarré : cellules 3, 4, 6, 8, 15, 28, 33 et 34 (données, fonctions, liaison C, perceptron et PMC, environ 20 secondes au total) ;
+2. cellule 37 : entraînement du RBF avec `K_RBF = 16` (quelques dizaines de secondes) ;
+3. cellule 39 : sauvegarde dans `resultats/essais/rbf_<catégorie>_K16.txt`, puis rechargement et contrôle des prédictions ;
+4. cellules 42 et 44 : tableau comparatif et accuracy de test.
 
-Les modèles retenus sont déjà dans `app/modeles/` (fichiers `pmc_final.*` et `rbf_*.*`). Le serveur ne réentraîne rien au démarrage.
+Les fichiers `_K8` existants ne sont pas écrasés.
+
+**Mettre à jour l'application avec les modèles retenus.** La dernière cellule du notebook (« EXPORT VERS L'APPLICATION ») fait tout le transfert :
+
+1. elle vérifie que `pmc` et `rbf` en mémoire sont bien le PMC `[32, 16]` (lr 0,001) et le RBF K = 16 (gamma ×1, lr 0,01, 30 epochs). Sinon elle s'arrête sans rien écrire ;
+2. elle copie l'ancien contenu de `app/modeles/` dans `ressources-perso/sauvegardes/app_modeles_avant_export_<date-heure>/` ;
+3. elle écrit `app/modeles/pmc_final.txt` et `.json`, et `rbf_plastique`, `rbf_verre`, `rbf_metal` en `.txt` et `.json`. Les JSON contiennent les réglages et les précisions réellement mesurés.
+
+Procédure : mettre `EXPORTER_VERS_APP = True`, relancer cette cellule seule, puis remettre `False`. Les expériences n'écrivent que dans `resultats/essais/` et ne touchent jamais `app/modeles/`.
+
+Vérification ensuite : `python3 app/verifier_coherence.py` (écart attendu : 0.0 partout), puis lancer le serveur (section 6). Le serveur charge les poids de `app/modeles/` sans réentraînement.
+
+### 6. Lancer l'application
+
+L'application a deux morceaux : un serveur (qui charge les poids de `app/modeles/`, sans réentraîner) et un client ou une page web qui envoie une photo.
+
+**Terminal 1 : le serveur** (racine du projet, venv activé) :
 
 ```bash
-python3 app/server.py                              # terminal 1 : le serveur, sur http://127.0.0.1:5000
-python3 app/client.py chemin/vers/une/photo.jpg    # terminal 2 : une prédiction
+python3 app/server.py
 ```
 
-Le serveur sert aussi une page web sur http://127.0.0.1:5000 : on y envoie une photo et on voit les scores du PMC et du RBF.
+Laisser ce terminal ouvert. Le serveur écoute sur http://127.0.0.1:5000.
 
-Routes du serveur : `/ping` (vérification), `/predict` (vecteur RBF), `/predict-pmc-vecteur` (vecteur PMC), `/predict-image-pmc` et `/predict-image-rbf` (photo envoyée).
+**Terminal 2 : tester une photo.** Depuis la racine, venv activé :
 
-Pour vérifier que le notebook et le serveur donnent les mêmes prédictions :
+```bash
+python3 app/client.py /chemin/absolu/vers/ma_photo.jpg
+```
+
+- Ubuntu : `/home/prenom/Images/photo.jpg`
+- Mac : `/Users/prenom/Desktop/photo.jpg` (entre guillemets si le chemin contient des espaces)
+
+**Dans le navigateur** : ouvrir http://127.0.0.1:5000, cliquer sur le champ de choix de fichier pour sélectionner une photo de l'ordinateur, puis cliquer sur `Predire - RBF` ou `Prédire - PMC`.
+
+Pour vérifier que le notebook et le serveur donnent les mêmes scores (depuis la racine, venv activé) :
 
 ```bash
 python3 app/verifier_coherence.py
 ```
 
-Pour régénérer les modèles de l'application (uniquement si le modèle retenu change) :
+### 7. Lancer les scripts de test (optionnel)
+
+Scripts courts de vérification des bibliothèques C. Depuis la racine, venv activé, un par un :
 
 ```bash
-python3 app/exporter_modele_pmc.py     # copie le PMC retenu depuis resultats/poids/ (il faut avoir lance le notebook avant)
-python3 app/entrainer_modele_rbf.py    # réentraîne les trois RBF (graine 42)
+python3 C-algorithms/test_etape1.py
+python3 C-algorithms/test_etape2.py
+python3 C-algorithms/test_etape3.py
+python3 C-algorithms/test_etape5.py
 ```
 
-### 6. Où trouver les résultats
+- Ils écrivent des figures `.png` dans `C-algorithms/`.
+- `C-algorithms/test_sous_sur_apprentissage.py` est un long entraînement : ne pas le lancer pendant la préparation.
+- Ces scripts ne sont plus nécessaires pour le notebook, qui appelle directement les bibliothèques C.
 
-- `resultats/recapitulatif_experiences.csv` : une ligne par poids entraîné (configurations du dataset, grille du learning rate, configuration retenue). Pour chaque ligne : les paramètres (couches, learning rate, époques, patience, arrêt anticipé, graine, empreinte des données), le nombre d'époques, le temps d'entraînement réel, et les scores sur la validation (accuracy, F1 macro, accuracy sur fond blanc et non blanc). Les expériences rejetées y figurent avec leur statut.
-- `resultats/figures/` : les figures du rapport (courbes d'apprentissage, vitesse de convergence, matrices de confusion sur la validation).
+### 8. Résultats
 
-Ce qui n'est pas versionné (ignoré par Git, régénéré par le notebook) :
-
-- `resultats/poids/` : les fichiers de poids et d'historique. Le notebook les recrée au premier lancement, puis les recharge tant que les paramètres ne changent pas.
-- `resultats/courbes/` : historiques des trois scénarios de la cellule « courbes d'apprentissage ».
-- `resultats/pmc_essais_*.csv` : un fichier horodaté par lancement de la cellule récapitulative. `recapitulatif_experiences.csv` le remplace.
-
-Les anciens résultats (poids sans empreinte, anciens CSV) ne sont pas dans le dépôt.
-
+- Dataset équilibré (766 par catégorie, découpage 1 470 / 369 / 459), exécution du 08/12 : perceptron lr 0,01, validation 53,66 %, test 50,98 % ; PMC `[32, 16]` lr 0,001 avec arrêt anticipé, validation 68,83 %, test 62,09 % ; RBF K = 16 gamma ×1 (retenu), validation 64,50 %, test 58,17 %. Pour information, RBF K = 8 : validation 56,64 %, test 49,89 %. Les scores de test déjà consultés ne servent plus à choisir un modèle.
+- `resultats/essais/` : poids des essais du notebook (non versionnés).
+- `resultats/recapitulatif_experiences.csv` et `resultats/figures/` : résultats de l'ancienne fusion, conservés pour l'historique.
 
 ---
 

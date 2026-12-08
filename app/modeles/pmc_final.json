@@ -9,11 +9,20 @@
   "patience": 5,
   "arret_anticipe": true,
   "graine": 42,
-  "pretraitement": "2x-1",
-  "empreinte_donnees": "a81b3148be9fc605"
+  "pretraitement": "2x-1"
  },
- "temps_entrainement_s": 18.07,
- "epoques_faites": 10,
- "meilleure_epoque": 5,
- "fichier_poids": "resultats/poids/hyper_lr0.001_couches32-16_graine42_b1f98a34.txt"
+ "categories": [
+  "plastique",
+  "verre",
+  "metal"
+ ],
+ "epoques_faites": 12,
+ "meilleure_epoque": 7,
+ "donnees": "dataset-img/source, decoupage 64/16/20 stratifie, graine 42",
+ "resultats": {
+  "accuracy_train": 0.7932,
+  "accuracy_validation": 0.6883,
+  "accuracy_test": 0.6209,
+  "source": "projet.ipynb, cellules 28 et 44 (dataset equilibre 766/classe)"
+ }
 }

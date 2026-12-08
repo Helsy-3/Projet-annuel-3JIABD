@@ -1,9 +1,20 @@
 {
- "k": 8,
- "epochs": 30,
- "essais": 3,
- "pretraitement": "2x-1",
- "donnees": "train de dataset_fusion.npz",
- "classe": "metal",
- "remarque": "tirage des centres avec rand() non fixe : non reproductible"
+ "categorie": "metal",
+ "parametres": {
+  "k": 16,
+  "dimensions": 3072,
+  "gamma_calcule_par_le_C": 0.0015041032495002877,
+  "facteur_gamma": 1.0,
+  "learning_rate": 0.01,
+  "epoques": 30,
+  "graine": 42,
+  "pretraitement": "2x-1"
+ },
+ "resultats": {
+  "accuracy_train_multi_classe": 0.6088,
+  "accuracy_validation_multi_classe": 0.645,
+  "accuracy_test_multi_classe": 0.5817,
+  "source": "projet.ipynb, cellules 37 et 44 (dataset equilibre 766/classe)"
+ },
+ "donnees": "dataset-img/source, decoupage 64/16/20 stratifie, graine 42"
 }

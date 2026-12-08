@@ -36,6 +36,7 @@ dataset-img/*.npz
 
 # Resultats intermediaires
 resultats/poids/
+resultats/essais/
 resultats/courbes/
 resultats/pmc_essais_*.csv
 
