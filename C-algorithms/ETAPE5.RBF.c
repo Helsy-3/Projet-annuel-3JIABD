@@ -5,7 +5,9 @@
 #include "utils.h"
 
 // ETAPE 1 : trouver les centroïdes + clusters
-void find_centroids(int K, int dataset_rows, int vector_dimensions, double dataset_array[dataset_rows][vector_dimensions], double centroids_array[K][vector_dimensions]){
+void find_centroids(int K, int dataset_rows, int vector_dimensions, double dataset_array[dataset_rows][vector_dimensions], double centroids_array[K][vector_dimensions], int seed){
+    srand(seed);
+
     int seen[dataset_rows];
     for (int i = 0; i < dataset_rows; i++){
         seen[i] = -1; // Au départ, aucune ligne n'a été choisie.
@@ -170,83 +172,6 @@ void recursive_train_weights(int K, int dataset_length, int vector_dimensions, d
 
         double mse = total_error / dataset_length;
         printf("Epoch %d - MSE = %f\n", epoch, mse);
-    }
-}
-
-void RBF(int dataset_rows, int vector_dimensions, double dataset_array[dataset_rows][vector_dimensions], double targets[dataset_rows],int cluster_size){
-    
-    // STEP 0 : Initialisation
-    size_t dataset_size = dataset_rows;
-    int K = dataset_size / cluster_size;
-    size_t weight_nb = K;
-    double weights[weight_nb];
-    memset(weights, 0, sizeof(weights));
-    double centroids_array[K][vector_dimensions];
-    int clusters_array[K][dataset_rows];
-    int cluster_sizes[K];
-
-    // STEP 1 : Trouver les centroïdes avec K-means / Lloyd.
-    find_centroids(K, dataset_rows, vector_dimensions, dataset_array, centroids_array);
-    int max_iterations = 100;
-    for (int iteration = 0; iteration < max_iterations; iteration++){
-        assign_clusters(
-            K, dataset_rows, vector_dimensions,
-            dataset_array, centroids_array,
-            clusters_array, cluster_sizes
-        );
-        update_centroids(
-            K, dataset_rows, vector_dimensions,
-            dataset_array, clusters_array,
-            cluster_sizes, centroids_array
-        );
-    }
-
-    // STEP 2 : Calculer Gamma.
-    double gamma = calculer_gamma(
-        K, vector_dimensions, centroids_array
-    );
-    if (gamma <= 0.0){
-        printf("Erreur : impossible de calculer Gamma.\n");
-        return;
-    }
-    printf("Gamma = %f\n", gamma);
-
-    // STEP 3 : Apprentissage des poids.
-    double learning_rate = 0.01;
-    int epochs = 1000;
-    recursive_train_weights(
-        K,
-        dataset_rows,
-        vector_dimensions,
-        dataset_array,
-        targets,
-        centroids_array,
-        gamma,
-        weights,
-        learning_rate,
-        epochs
-    );
-
-    // STEP 4 : Effectuer les prédictions.
-    double dot_proximity_to_centroids[K];
-    printf("\nResultats :\n");
-    
-    for (int i = 0; i < dataset_rows; i++){
-        compute_dot_proximity_to_centroids(
-            vector_dimensions,
-            dataset_array[i],
-            K,
-            centroids_array,
-            gamma,
-            dot_proximity_to_centroids
-        );
-        double output = calculer_rbf_dot_output(
-            K,
-            dot_proximity_to_centroids,
-            weights
-        );
-        int prediction = (output >= 0.0) ? 1 : -1;
-        printf("Point %d : cible = %f, prediction = %f, classe = %d\n", i, targets[i], output, prediction);
     }
 }
 
