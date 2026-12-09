@@ -26,6 +26,8 @@ ressources-perso/
 # Secrets (cle API)
 .env
 
+/source 
+
 # Dataset Kaggle brut (trop lourd pour git, chacun le telecharge)
 dataset-img/kaggle/
 dataset-img/*.npz
