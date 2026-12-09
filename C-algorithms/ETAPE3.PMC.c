@@ -8,13 +8,13 @@
 // Renvoie un nombre à virgule au hasard entre min et max.
 // rand() donne un entier entre 0 et RAND_MAX : on le divise par RAND_MAX
 // pour obtenir un nombre entre 0 et 1, puis on l'étire entre min et max.
-double nombre_aleatoire(double min, double max){
+double nombre_aleatoire(double min, double max, int seed){
     double entre_0_et_1 = (double)rand() / RAND_MAX;
     return min + entre_0_et_1 * (max - min);
 }
 
 // INIT PHASE
-double *init_biais_by_layer(int nb_neurones_current_layer){
+double *init_biais_by_layer(int nb_neurones_current_layer, int seed){
     if (nb_neurones_current_layer <= 0)
         return NULL;
     double *bias_array = malloc(nb_neurones_current_layer * sizeof(double));
@@ -23,28 +23,23 @@ double *init_biais_by_layer(int nb_neurones_current_layer){
     // Biais aléatoires entre -0.5 et 0.5 : des biais variés placent les neurones
     // à des endroits différents, pour qu'ils n'apprennent pas tous la même chose.
     for (int i = 0; i < nb_neurones_current_layer; i++){
-        bias_array[i] = nombre_aleatoire(-0.5, 0.5);
+        bias_array[i] = nombre_aleatoire(-0.5, 0.5, seed);
     }
     return bias_array;
 }
 
 // INIT PHASE
-double *init_poids_by_layer(int before_layer_neurones_number, int next_layer_neurones_number){
+double *init_poids_by_layer(int before_layer_neurones_number, int next_layer_neurones_number, int seed){
     if (before_layer_neurones_number <= 0 || next_layer_neurones_number <= 0)
         return NULL;
     int weight_number = before_layer_neurones_number * next_layer_neurones_number;
     double *weight_array = malloc(weight_number * sizeof(double));
     if (weight_array == NULL)
         return NULL;
-    // Initialisation de Xavier : poids aléatoires entre -1/sqrt(n) et +1/sqrt(n),
-    // avec n = nombre de neurones de la couche d'avant.
-    // - Trop petits (ex : +-0.1) : tous les neurones calculent presque la même chose,
-    //   le réseau reste bloqué (c'était le cas sur XOR).
-    // - Trop grands : la somme pondérée explose, tanh sature à +-1 et le gradient
-    //   devient nul (problème pour les images, qui ont des milliers d'entrées).
+    
     double limite = 1.0 / sqrt((double)before_layer_neurones_number);
     for (int i = 0; i < weight_number; i++){
-        weight_array[i] = nombre_aleatoire(-limite, limite);
+        weight_array[i] = nombre_aleatoire(-limite, limite, seed);
     }
     return weight_array;
 }
@@ -73,7 +68,10 @@ erreur:
 }
 
 // INIT PHASE
-int init_weights_and_biases_by_hidden_layers(int nb_couches, int nb_neurones_par_couche[], double **weights, double **biases){
+int init_weights_and_biases_by_hidden_layers(int nb_couches, int nb_neurones_par_couche[], double **weights, double **biases, int seed) {
+
+    srand(seed);
+
     if (nb_couches < 2 || nb_neurones_par_couche == NULL || weights == NULL || biases == NULL)
         return -1;
     for (int couche = 0; couche < nb_couches - 1; couche++){
@@ -85,8 +83,8 @@ int init_weights_and_biases_by_hidden_layers(int nb_couches, int nb_neurones_par
         int nb_neurones_next = nb_neurones_par_couche[couche + 1];
         if (nb_neurones_before <= 0 || nb_neurones_next <= 0)
             goto erreur;
-        weights[couche] = init_poids_by_layer(nb_neurones_before, nb_neurones_next);
-        biases[couche] = init_biais_by_layer(nb_neurones_next);
+        weights[couche] = init_poids_by_layer(nb_neurones_before, nb_neurones_next, seed);
+        biases[couche] = init_biais_by_layer(nb_neurones_next, seed);
         if (weights[couche] == NULL || biases[couche] == NULL)
             goto erreur;
     }
@@ -531,83 +529,4 @@ int pmc_charger(const char *chemin, int nb_couches, int nb_neurones_par_couches[
     }
     fclose(f);
     return 0;
-}
-
-int main(void)
-{
-    srand((unsigned int)time(NULL));
-    int input_dimension = 12;
-    int hidden_inside_dimension = 8;
-    int output_dim = 3;
-    int nb_couches = 3;
-    int nb_neurones_par_couches[] = {
-        input_dimension,
-        hidden_inside_dimension,
-        output_dim};
-    int dataset_length = 3;
-    double X[3][12] = {
-        {1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1},
-        {0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1},
-        {1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0}};
-    int dataset_classes[3] = {2, 0, 1};
-    double **weights = calloc(nb_couches - 1, sizeof(double *));
-    double **biases = calloc(nb_couches - 1, sizeof(double *));
-    if (weights == NULL || biases == NULL)
-    {
-        free(weights);
-        free(biases);
-        return 1;
-    }
-    if (init_weights_and_biases_by_hidden_layers(
-            nb_couches,
-            nb_neurones_par_couches,
-            weights,
-            biases) != 0)
-    {
-        for (int i = 0; i < nb_couches - 1; i++)
-        {
-            free(weights[i]);
-            free(biases[i]);
-        }
-        free(weights);
-        free(biases);
-        return 1;
-    }
-    int predictions = train_PMC(
-        (double *)X,
-        dataset_length,
-        dataset_classes,
-        nb_couches,
-        nb_neurones_par_couches,
-        weights,
-        biases,
-        100,
-        0.01);
-    printf("Bonnes predictions : %d/%d\n",
-           predictions < 0 ? 0 : predictions,
-           dataset_length);
-    if (predictions >= 0)
-    {
-        if (pmc_sauvegarder(
-                "pmc_weights.txt",
-                nb_couches,
-                nb_neurones_par_couches,
-                weights,
-                biases) != 0)
-        {
-            printf("Erreur lors de la sauvegarde du réseau.\n");
-        }
-        else
-        {
-            printf("Reseau sauvegarde avec succes.\n");
-        }
-    }
-    for (int i = 0; i < nb_couches - 1; i++)
-    {
-        free(weights[i]);
-        free(biases[i]);
-    }
-    free(weights);
-    free(biases);
-    return predictions < 0 ? 1 : 0;
 }
