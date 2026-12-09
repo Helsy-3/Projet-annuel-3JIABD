@@ -15,10 +15,12 @@ projet.ipynb    notebook : données, perceptron, XOR, PMC, RBF, comparaison fina
 
 ## Le dataset
 
+- Le dataset définitif a été constitué par Auriane (fichier d'origine : 3 040 photos). Il a été nettoyé une seule fois, en dehors du notebook (doublons, formats, équilibrage, découpage) : voir `ressources-perso/preparation_dataset_2026-12-09/` (compte rendu et manifeste).
+- Effectifs finaux : 928 photos par catégorie avant découpage, soit 2 784 au total. `dataset-img/train/` : 742 par catégorie (2 226). `dataset-img/test/` : 186 par catégorie (558).
 - `dataset-img/train/` : les photos d'apprentissage. Le notebook en garde 80 % pour apprendre et 20 % pour la validation (découpage stratifié, graine 42). Ce découpage est fait une fois et sert aux trois modèles.
 - `dataset-img/test/` : l'évaluation finale. On ne choisit jamais un réglage avec le test.
-- Chaque photo est redimensionnée en 16 × 16 pixels RVB (768 valeurs), puis divisée par 255 pour être entre 0 et 1.
-- Pour installer le dataset définitif : on remplace le contenu de `train/` et de `test/` (mêmes noms de dossiers), puis on relance le notebook.
+- Les photos sont redimensionnées en 16 × 16 pixels RVB (768 valeurs), puis divisées par 255 pour être entre 0 et 1. Le notebook ne lit que les formats `.jpg`, `.jpeg`, `.png` et `.webp` : les AVIF ont donc été convertis en PNG avant l'installation.
+- Pour changer de dataset : on remplace le contenu de `train/` et de `test/` (mêmes noms de dossiers), puis on relance le notebook. Le notebook n'a pas besoin d'être modifié.
 
 ## Compiler les bibliothèques C
 
@@ -61,14 +63,14 @@ python3 app/verifier_coherence.py
 
 ## Ce qui a été retiré le 09/12
 
+- Les anciens datasets, anciens résultats, fichiers `C-algorithms/pmc_weights.txt` et `C-algorithms/entrainer_pmc`, ainsi que le script de téléchargement et les figures du dataset, sont archivés dans `ressources-perso/archives_2026-12-09_nettoyage_final/`.
 - Les scripts `test_etape*.py`, `test_sous_sur_apprentissage.py`, `app/entrainer_modele.py`, `app/entrainer_modele_rbf.py`, `dataset-img/dataset.py`, `prepare_dataset.py` et `afficher_dataset.py` sont archivés dans `ressources-perso/archives_code/2026-12-09_avant_harmonisation/`. Le notebook et l'application n'en dépendent plus.
 - Le SVM n'est pas dans la version finale.
 
 ## Limites connues
 
-- Les résultats des essais techniques du 09/12 ne sont pas définitifs. Le dataset actuel n'est pas équilibré (dossier `train/` : 340 plastic, 172 metal, 162 verre). Les longues expériences seront relancées sur le dataset définitif.
+- Les résultats des essais techniques du 09/12 ne sont pas définitifs : ils ont été obtenus avant l'installation du dataset final. Les expériences définitives seront relancées avec ce dataset.
 - Le learning rate du perceptron n'a pas d'effet sur les résultats : les poids partent de zéro et tous les pas sont proportionnels au learning rate. La frontière apprise est donc la même. C'est un résultat réel, pas un bug.
-- Les fichiers `C-algorithms/pmc_weights.txt` et `C-algorithms/entrainer_pmc` restent dans le dépôt : leur suppression doit être validée par l'équipe.
 
 ---
 
