@@ -1,4 +1,77 @@
-# Projet annuel 
+# Projet annuel
+
+# Version finale : mode d'emploi (harmonisation du 09/12/2026)
+
+Cette section décrit la version utilisée par le projet. Les parties plus bas gardent l'historique de nos essais : si elles contredisent cette section, c'est cette section qui compte.
+
+## Organisation du dépôt
+
+```
+C-algorithms/   algorithmes en C (perceptron, XOR, PMC, RBF) et utils.c / utils.h
+dataset-img/    train/ (apprentissage + validation) et test/ (évaluation finale), dossiers metal, verre, plastic
+app/            server.py, client.py, donnees_reelles.py, verifier_coherence.py, templates/, modeles/
+projet.ipynb    notebook : données, perceptron, XOR, PMC, RBF, comparaison finale et export
+```
+
+## Le dataset
+
+- `dataset-img/train/` : les photos d'apprentissage. Le notebook en garde 80 % pour apprendre et 20 % pour la validation (découpage stratifié, graine 42). Ce découpage est fait une fois et sert aux trois modèles.
+- `dataset-img/test/` : l'évaluation finale. On ne choisit jamais un réglage avec le test.
+- Chaque photo est redimensionnée en 16 × 16 pixels RVB (768 valeurs), puis divisée par 255 pour être entre 0 et 1.
+- Pour installer le dataset définitif : on remplace le contenu de `train/` et de `test/` (mêmes noms de dossiers), puis on relance le notebook.
+
+## Compiler les bibliothèques C
+
+Depuis la racine du projet (testé sous Linux) :
+
+```
+cd C-algorithms
+gcc -Wall -O2 -shared -fPIC -o ETAPE1.basicPerceptron.so ETAPE1.basicPerceptron.c utils.c -lm
+gcc -Wall -O2 -shared -fPIC -o ETAPE2.xor.so ETAPE2.xor.c ETAPE1.basicPerceptron.c utils.c -lm
+gcc -Wall -O2 -shared -fPIC -o ETAPE3.PMC.so ETAPE3.PMC.c utils.c -lm
+gcc -Wall -O2 -shared -fPIC -o ETAPE5.RBF.so ETAPE5.RBF.c utils.c -lm
+cd ..
+```
+
+Pourquoi `ETAPE1.basicPerceptron.c` apparaît dans la commande du XOR : le XOR transformé appelle la fonction `train_basic_perceptron`, qui est écrite dans le fichier de l'étape 1. Sans elle, la bibliothèque du XOR ne se charge pas correctement.
+
+Sur macOS, on n'a pas encore testé. On pense que la même commande avec `clang` à la place de `gcc` fonctionne, mais c'est à vérifier.
+
+## Lancer le notebook
+
+Depuis la racine du projet, dans l'environnement virtuel (`venv`) :
+
+1. Ouvrir `projet.ipynb` (Jupyter ou VS Code).
+2. Redémarrer le noyau, puis « Run All ». Les réglages se modifient dans les cellules « PARAMETRES » (perceptron, PMC, RBF).
+3. Les expériences (learning rate, architectures, K et gamma) produisent des courbes et des tableaux. Les modèles de ces essais restent dans `resultats/` (non versionné).
+4. Pour exporter les modèles retenus vers l'application : dans la dernière cellule, on met `EXPORTER_VERS_APP = True` et on relance la cellule. Les anciens fichiers de `app/modeles/` sont d'abord copiés dans `resultats/`.
+
+## Lancer l'application
+
+```
+python3 app/server.py                                   # terminal 1 : serveur sur http://127.0.0.1:5000
+python3 app/client.py dataset-img/test/plastic/05.jpeg   # terminal 2 : prédiction sur une photo
+```
+
+Pour vérifier que le notebook et le serveur donnent les mêmes résultats :
+
+```
+python3 app/verifier_coherence.py
+```
+
+## Ce qui a été retiré le 09/12
+
+- Les scripts `test_etape*.py`, `test_sous_sur_apprentissage.py`, `app/entrainer_modele.py`, `app/entrainer_modele_rbf.py`, `dataset-img/dataset.py`, `prepare_dataset.py` et `afficher_dataset.py` sont archivés dans `ressources-perso/archives_code/2026-12-09_avant_harmonisation/`. Le notebook et l'application n'en dépendent plus.
+- Le SVM n'est pas dans la version finale.
+
+## Limites connues
+
+- Les résultats des essais techniques du 09/12 ne sont pas définitifs. Le dataset actuel n'est pas équilibré (dossier `train/` : 340 plastic, 172 metal, 162 verre). Les longues expériences seront relancées sur le dataset définitif.
+- Le learning rate du perceptron n'a pas d'effet sur les résultats : les poids partent de zéro et tous les pas sont proportionnels au learning rate. La frontière apprise est donc la même. C'est un résultat réel, pas un bug.
+- Les fichiers `C-algorithms/pmc_weights.txt` et `C-algorithms/entrainer_pmc` restent dans le dépôt : leur suppression doit être validée par l'équipe.
+
+---
+
 
 
 # Etape 1 : Test sur des données linéairement séparables
@@ -88,7 +161,7 @@ Pourquoi multiplier i par 12 ? Parce qu'avant d'arriver aux poids du neurone i, 
 # Implémentation en C et lien avec Python
 On a écrit les algorithmes (perceptron, PMC) dans une bibliothèque en C, et on les relie ensuite à notre notebook Python pour les tester et comparer les résultats.
 
-Concrètement, chaque algorithme (`ETAPE1.basicPerceptron.c`, `ETAPE2.xor.c`, `ETAPE3.multiLayersPerceptron.c`) est écrit sous forme de fonction, sans `main()` central bloquant l'exécution - par exemple `run_perceptron()` ou `run_pmc()`. Une fonction C classique, une fois compilée normalement, donne un programme exécutable qu'on ne peut lancer que depuis un terminal. Pour que Python puisse s'en servir, on compile ces fichiers différemment, en bibliothèque partagée (`.so`), avec la commande :
+Concrètement, chaque algorithme (`ETAPE1.basicPerceptron.c`, `ETAPE2.xor.c`, `ETAPE3.PMC.c`) est écrit sous forme de fonction, sans `main()` central bloquant l'exécution - par exemple `run_perceptron()` ou `run_pmc()`. Une fonction C classique, une fois compilée normalement, donne un programme exécutable qu'on ne peut lancer que depuis un terminal. Pour que Python puisse s'en servir, on compile ces fichiers différemment, en bibliothèque partagée (`.so`), avec la commande :
 
 ```bash
 gcc -shared -fPIC ETAPE1.basicPerceptron.c -o ETAPE1.basicPerceptron.so
@@ -112,7 +185,7 @@ On a validé ce mécanisme sur les trois premières étapes, testées sur les ca
 
 ## Application sur une portion du vrai dataset
 
-Une fois les algorithmes validés sur les cas de test, on les a aussi appliqués à quelques vraies photos de `dataset-img/`. Pour ça, chaque photo est réduite à 2×2 pixels (donc 12 valeurs, la même taille que les cas de test) puis normalisée entre 0 et 1, comme expliqué plus haut pour la transformation des images en vecteurs.
+Une fois les algorithmes validés sur les cas de test, on les a aussi appliqués à quelques vraies photos de `dataset-img/`. Pour ça, chaque photo est réduite à 16×16 pixels (donc 768 valeurs : 16 × 16 pixels × 3 couleurs) puis normalisée entre 0 et 1 (pixels / 255). Depuis le 09/12, c'est la taille utilisée partout (notebook, serveur, client). Les 2×2 pixels de la première version ne permettaient pas de distinguer les matériaux.
 
 Première approche testée (à éviter) : calculer ces vecteurs en Python puis les recopier en dur dans le fichier `.c`. Ça ne relie pas vraiment C et Python, ça utilise juste Python comme calculatrice avant de figer les données. On a donc changé les fonctions C pour qu'elles reçoivent un pointeur vers les données, envoyées directement par Python à chaque exécution :
 
@@ -146,30 +219,21 @@ Résultats actuels (82 photos : 10 plastique, 68 verre, 4 métal - un jeu provis
 
 ## Sauvegarde et chargement des modèles
 
-Le SVM (étape 4) avait déjà `svm_sauvegarder()`/`svm_charger()`. On a ajouté la même possibilité pour le Perceptron (`perceptron_sauvegarder`/`perceptron_charger`), le PMC (`pmc_sauvegarder`/`pmc_charger`, en plus des poids maintenant exposés - voir plus haut) et le RBF (`rbf_sauvegarder`/`rbf_charger`). Le principe est le même partout : un fichier texte simple (une ligne d'en-tête avec les tailles, puis les nombres), écrit avec `fprintf`/lu avec `fscanf` - pas de format binaire compliqué. Chaque script `test_etapeN.py` vérifie qu'un modèle rechargé donne exactement les mêmes poids que l'original.
+Le SVM (étape 4) avait déjà `svm_sauvegarder()`/`svm_charger()`. On a ajouté la même possibilité pour le Perceptron (`perceptron_sauvegarder`/`perceptron_charger`), le PMC (`pmc_sauvegarder`/`pmc_charger`, en plus des poids maintenant exposés - voir plus haut) et le RBF (`rbf_sauvegarder`/`rbf_charger`). Le principe est le même partout : un fichier texte simple (une ligne d'en-tête avec les tailles, puis les nombres), écrit avec `fprintf`/lu avec `fscanf` - pas de format binaire compliqué. Les scripts `test_etapeN.py` faisaient ce contrôle. Ils sont archivés depuis le 09/12 : le notebook vérifie maintenant lui-même qu'un modèle rechargé donne les mêmes prédictions (cellules « SAUVEGARDE ET CHARGEMENT »).
 
 ## Client/serveur : prédire sur une nouvelle photo
 
-Le sujet demande une application qui communique avec une API hébergeant les modèles entraînés, capable de prédire sur de nouvelles données. `app/` contient :
+Depuis le 09/12, le serveur ne réentraîne plus rien. Il charge les modèles retenus, qui sont dans `app/modeles/` (`pmc_final.txt`, `rbf_metal.txt`, `rbf_verre.txt`, `rbf_plastic.txt`). Ces fichiers sont écrits par la dernière cellule du notebook (export), et ils sont versionnés pour que l'application tourne sans relancer les entraînements.
 
-- `app/entrainer_modele.py` : entraîne un SVM un-contre-tous (noyau RBF) et sauvegarde un fichier par classe dans `app/modeles/` (`svm_*.txt`, ignoré par git comme les `.so` - chacun régénère ses modèles localement)
-- `app/entrainer_modele_rbf.py` : pareil, mais avec le RBF Network (`rbf_*.txt`) - c'est celui-ci que `server.py` utilise actuellement
-- `app/server.py` : un serveur Flask qui charge les modèles RBF au démarrage et expose deux routes :
-  - `/ping` : vérifie que le serveur tourne
-  - `/predict` (POST) : reçoit un vecteur de 12 valeurs (une photo déjà réduite en 2×2 pixels et normalisée) en JSON, et renvoie la classe prédite avec le score de chaque modèle
-- `app/client.py` : prend une photo en argument, la transforme en vecteur (`image_vers_vecteur()`, comme partout ailleurs), l'envoie au serveur et affiche la prédiction
-
-Exemple d'utilisation (depuis la racine du repo, dans deux terminaux) :
-
-```bash
-python app/entrainer_modele_rbf.py      # une seule fois, pour creer app/modeles/
-python app/server.py                    # terminal 1 : lance le serveur
-python app/client.py dataset-img/verre/01.jpeg   # terminal 2 : demande une prediction
-```
-
-**Limite connue** : testé sur une photo de chaque catégorie, seule "verre" est systématiquement bien prédite ; plastique et métal sont parfois mal classés. Le dataset actuel (82 photos, très déséquilibré : 68 verre / 10 plastique / 4 métal) fait qu'un modèle "un contre tous" peut atteindre une précision élevée (93-96%) juste en prédisant "pas cette classe" la plupart du temps, sans bien reconnaître les rares vrais exemples des petites classes (un piège classique des classes déséquilibrées). Ça devrait s'améliorer une fois le dataset complet et équilibré d'Helsy (1000 photos/catégorie) intégré. La version SVM (`app/entrainer_modele.py`), testée sur le même dataset déséquilibré, avait donné les 3 prédictions correctes - à garder en tête si le déséquilibre reste un problème après le nouveau dataset.
+On a repris la même logique partout :
+- `app/donnees_reelles.py` contient l'ordre des catégories (`metal`, `verre`, `plastic`) et la fonction qui transforme une photo en 768 valeurs. Le serveur et le client utilisent cette fonction.
+- `app/server.py` charge les modèles au démarrage et calcule les scores avec les fonctions C (via ctypes). Les routes `/predict`, `/predict-pmc-vecteur`, `/predict-image-pmc` et `/predict-image-rbf` acceptent soit un vecteur, soit une image.
+- `app/client.py` envoie une photo au serveur et affiche la classe prédite avec les scores.
+- `app/verifier_coherence.py` appelle les fonctions C directement (comme le notebook) et compare les scores avec ceux du serveur. Sur une copie de test, l'écart était de 0 pour le PMC et pour les trois RBF.
 
 # Etape 4 : SVM avec un noyau RBF
+
+> Note (09/12) : le SVM n'est plus dans la version finale (décision d'équipe, faute de temps). Cette partie reste pour l'historique des essais.
 Un SVM avec un noyau RBF (Radial Basis Function, ou noyau gaussien) est un modèle de machine learning qui sert à classer des données ou à faire des prédictions lorsque les catégories ne peuvent pas être séparées par une simple ligne droite. 
 
 L'astuce du noyau (kernel trick) : Quand les données forment des motifs complexes (par exemple, des cercles ou des formes entremêlées), le noyau RBF projette ces données mathématiquement dans un espace de dimension très élevée (voire infinie). 
@@ -296,7 +360,7 @@ La principale différence entre la fonction tanh (tangente hyperbolique) et la f
 
 # UTILS 
 
-gcc -shared -fPIC ETAPE5.RBNF.c utils.c -o ETAPE5.RBNF.so
+gcc -Wall -O2 -shared -fPIC -o ETAPE5.RBF.so ETAPE5.RBF.c utils.c -lm   # nom à jour (voir « Compiler les bibliothèques C »)
 
 -shared : créer une bibliothèque partagée
 Au lieu de créer un programme exécutable classique, cette option demande à gcc de créer une bibliothèque que d'autres programmes peuvent charger, par exemple Python avec ctypes.
@@ -306,11 +370,6 @@ PIC signifie Position-Independent Code. En gros, cela permet au code compilé de
 
 
 
-## Lancement 
+## Lancement
 
-Lancer le front: python3 app/client.py dataset-img/test/plastic/05.jpeg 
-Lancer le serveur : python3 app/server.py
-Le site tourne sur http://127.0.0.1:5000
-Compiler: 
-
-gcc -shared ETAPE1.basicPerceptron.c utils.c -o ETAPE1.basicPerceptron.so
+Les commandes à jour sont dans la section « Version finale » en haut de ce fichier.

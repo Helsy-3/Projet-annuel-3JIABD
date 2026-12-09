@@ -144,7 +144,6 @@ void recursive_train_weights(int K, int dataset_length, int vector_dimensions, d
     double dot_proximity_to_centroids[K];
 
     for (int epoch = 0; epoch < epochs; epoch++){
-        double total_error = 0.0;
 
         for (int i = 0; i < dataset_length; i++){
             compute_dot_proximity_to_centroids(
@@ -163,15 +162,12 @@ void recursive_train_weights(int K, int dataset_length, int vector_dimensions, d
             );
 
             double error = output - target_predictions[i];
-            total_error += error * error;
 
             for (int centroid = 0; centroid < K; centroid++){
                 weights[centroid] -= learning_rate * 2.0 * error * dot_proximity_to_centroids[centroid];
             }
         }
 
-        double mse = total_error / dataset_length;
-        printf("Epoch %d - MSE = %f\n", epoch, mse);
     }
 }
 

@@ -150,7 +150,7 @@ int train_PMC(double *X, int dataset_length, int *Y, int nb_couches, int nb_neur
     if (neurones_by_layer_array == NULL)
         return -1;
     
-        if (init_couches_cachees_by_layer(nb_couches, nb_neurones_par_couches, neurones_by_layer_array) != 0){
+    if (init_couches_cachees_by_layer(nb_couches, nb_neurones_par_couches, neurones_by_layer_array) != 0){
         free(neurones_by_layer_array);
         return -1;
     }

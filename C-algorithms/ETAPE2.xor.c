@@ -54,7 +54,7 @@ int entrainer_perceptron_transforme_dataset(double *dataset, int *Y, int dataset
 // Concrètement :
 // - D'un côté de la droite, la fonction renvoie 1.
 // - De l'autre côté, elle renvoie 0.
-// - Sur la droite, elle renvoie 1 puisque tu utilises somme >= 0.
+// - Sur la droite (somme = 0), elle renvoie -1 : même convention que Sign() pendant l'entraînement.
 
 int predict_perceptron(double *vecteur, int vector_length, double *weights, double biais){
     double somme = biais;
@@ -62,7 +62,8 @@ int predict_perceptron(double *vecteur, int vector_length, double *weights, doub
     for (int i = 0; i < vector_length; i++){
         somme += vecteur[i] * weights[i];
     }
-    return somme >= 0 ? 1 : -1;
+    // Même convention que Sign() dans ETAPE1 (utilisé pendant l'entraînement) : seul un score > 0 donne +1.
+    return somme > 0 ? 1 : -1;
 }
 
 int predict_xor(double *X, int dataset_length, int vector_length, double *weights, double bias, int *predictions) {

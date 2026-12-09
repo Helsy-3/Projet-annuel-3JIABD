@@ -3,7 +3,8 @@ import os
 import numpy as np
 from flask import Flask, render_template, jsonify, request
 import io
-from PIL import Image
+
+from donnees_reelles import NOMS_CLASSES, NB_ENTREES, image_vers_vecteur
 
 app = Flask(__name__)
 
@@ -14,10 +15,9 @@ CHEMIN_LIB_RBF = os.path.join(
     RACINE, "C-algorithms", "ETAPE5.RBF.so"
 )
 CHEMIN_LIB_PMC = os.path.join(
-    RACINE, "C-algorithms", "ETAPE3.multiLayersPerceptron.so"
+    RACINE, "C-algorithms", "ETAPE3.PMC.so"
 )
 DOSSIER_MODELES = os.path.join(DOSSIER, "modeles")
-NOMS_CLASSES = ["plastique", "verre", "metal"]
 
 P_DOUBLE = ctypes.POINTER(ctypes.c_double)
 
@@ -50,13 +50,13 @@ lib_rbf.compute_dot_proximity_to_centroids.argtypes = [
 lib_rbf.compute_dot_proximity_to_centroids.restype = None
 
 # Décrire les arguments de la fonction qui calcule le score final.
-lib_rbf.calculer_dot_output.argtypes = [
+lib_rbf.calculer_rbf_dot_output.argtypes = [
     ctypes.c_int,
     P_DOUBLE,
     P_DOUBLE
 ]
 
-lib_rbf.calculer_dot_output.restype = ctypes.c_double
+lib_rbf.calculer_rbf_dot_output.restype = ctypes.c_double
 
 # --------------------------------------------------
 # CHARGER PMC LIBRARY
@@ -87,7 +87,7 @@ lib_pmc.pmc_predire.restype = ctypes.c_int
 # CHARGER LE MODELE PMC
 # --------------------------------------------------
 def charger_modele_pmc():
-    chemin = os.path.join(DOSSIER_MODELES, "pmc_weights.txt")
+    chemin = os.path.join(DOSSIER_MODELES, "pmc_final.txt")
     if not os.path.isfile(chemin):
         print("Fichier PMC introuvable :", chemin)
         return None
@@ -100,7 +100,7 @@ def charger_modele_pmc():
     if len(dimensions) != nb_couches:
         raise ValueError("Dimensions PMC incorrectes.")
 
-    if dimensions[0] != 12 or dimensions[-1] != len(NOMS_CLASSES):
+    if dimensions[0] != NB_ENTREES or dimensions[-1] != len(NOMS_CLASSES):
         raise ValueError("Architecture PMC incompatible.")
 
     weights = []
@@ -157,7 +157,7 @@ def calculer_scores_pmc(vecteur):
     nb_couches = MODELE_PMC["nb_couches"]
 
     if vecteur.ndim != 1 or len(vecteur) != dimensions[0]:
-        raise ValueError("Le PMC attend {dimensions[0]} valeurs en entrée.")
+        raise ValueError(f"Le PMC attend {dimensions[0]} valeurs en entrée.")
 
     if not np.isfinite(vecteur).all():
         raise ValueError("Le vecteur contient des valeurs invalides.")
@@ -274,7 +274,7 @@ def calculer_score(modele, vecteur):
         dot_proximity_to_centroids.ctypes.data_as(P_DOUBLE)
     )
 
-    score = lib_rbf.calculer_dot_output(
+    score = lib_rbf.calculer_rbf_dot_output(
         k,
         dot_proximity_to_centroids.ctypes.data_as(P_DOUBLE),
         modele["poids"].ctypes.data_as(P_DOUBLE)
@@ -410,15 +410,7 @@ def predict_image_pmc():
     try:
         fichier = request.files["image"]
 
-        image = Image.open(
-            io.BytesIO(fichier.read())
-        ).convert("RGB")
-
-        image = image.resize((2, 2))
-
-        vecteur = (
-            np.asarray(image, dtype=np.float64) / 255.0
-        ).flatten()
+        vecteur = image_vers_vecteur(io.BytesIO(fichier.read()))
 
         scores = calculer_scores_pmc(vecteur)
         classe = max(scores, key=scores.get)
@@ -441,13 +433,8 @@ def predict_image():
     try:
         fichier = request.files["image"]
 
-        # Transformer l'image en vecteur de 12 valeurs
-        image = Image.open(io.BytesIO(fichier.read())).convert("RGB")
-        image = image.resize((2, 2))
-
-        vecteur = (
-            np.asarray(image, dtype=np.float64) / 255.0
-        ).flatten()
+        # Transformer l'image en vecteur de 768 valeurs (même prétraitement que le notebook)
+        vecteur = image_vers_vecteur(io.BytesIO(fichier.read()))
 
         # Calculer les scores des trois modèles
         scores = {}

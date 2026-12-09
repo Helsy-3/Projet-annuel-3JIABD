@@ -1,8 +1,9 @@
 import sys
 import numpy as np
 import requests
-from PIL import Image
 from pathlib import Path
+
+from donnees_reelles import image_vers_vecteur
 
 # Adresse du serveur Flask
 URL = "http://127.0.0.1:5000"
@@ -16,24 +17,14 @@ session.trust_env = False
 # 1. TRANSFORMER UNE IMAGE EN VECTEUR
 # --------------------------------------------------
 
-def image_vers_vecteur(chemin, taille=(2, 2)):
-
+def vecteur_depuis_photo(chemin):
+    """Même prétraitement que le serveur et le notebook : 16 x 16 pixels RVB, valeurs entre 0 et 1."""
     chemin = Path(chemin)
 
     if not chemin.is_file():
         raise FileNotFoundError(f"Image introuvable : {chemin}")
 
-    # Ouvrir l'image et la convertir en RGB
-    with Image.open(chemin) as image:
-        img = image.convert("RGB")
-        img = img.resize(taille)
-
-        # Normaliser les pixels entre 0 et 1
-        vecteur = (
-            np.array(img, dtype=np.float64) / 255.0
-        ).flatten().tolist()
-
-    return vecteur
+    return image_vers_vecteur(chemin).tolist()
 
 
 # --------------------------------------------------
@@ -74,7 +65,7 @@ def main():
     try:
 
         # Transformer l'image en vecteur
-        vecteur = image_vers_vecteur(chemin_photo)
+        vecteur = vecteur_depuis_photo(chemin_photo)
 
         print("Image analysée :", chemin_photo)
         print("Nombre de caractéristiques :", len(vecteur))
