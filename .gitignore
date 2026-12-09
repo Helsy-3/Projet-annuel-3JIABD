@@ -33,3 +33,5 @@ kaggle.json
 # Modeles retenus pour l'application : versionnes (pour lancer le serveur sans reentrainer).
 # Les resultats d'experiences du notebook restent locaux.
 resultats/
+
+dataset-img
