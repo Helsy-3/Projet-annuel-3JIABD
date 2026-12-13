@@ -309,6 +309,7 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couc
         learning_rate <= 0.0){
         return -1;
     }
+
     int output_layer = nb_couches - 1;
 
     // Étape 1 : allocation des erreurs par couche.
@@ -345,16 +346,19 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couc
         double sortie_neurone = neurones_by_layer_array[output_layer][neurone_index];
 
         // Loss = 1/2 * (sortie_neurone - cible)²
-        // dLoss/dPrediction = 1/2 * 2 * (sortie_neurone - cible) = (sortie_neurone - cible)
-        // (si la prédiction bouge un peu, de combien bouge la loss ?)
-        double derivee_loss = sortie_neurone - cible;
+        // erreur quadratique
+        double Loss = 0.5 * (sortie_neurone - cible) * (sortie_neurone - cible);
 
-        // dPrediction/dSomme = dérivée de tanh
+        // dLoss/dtanh = ½ × 2 × (sortie_neurone - cible) = (sortie_neurone - cible)
+        // (si la sortie bouge un peu, de combien bouge la loss ?)
+        double derivee_loss = 0.5 * 2.0 * (sortie_neurone - cible);
+
+        // dtanh/dSomme = dérivée de tanh
         // (si la somme bouge un peu, de combien bouge la prédiction ?)
         double derivee_tanh = 1.0 - sortie_neurone * sortie_neurone;
 
-        // gradient = dLoss/dSomme (delta), règle de la chaîne
         //  (si la somme bouge un peu, de combien bouge la loss ?)
+        // dLoss/dSomme (gradient) = dLoss/dtanh × dtanh/dSomme 
         double gradient = derivee_loss * derivee_tanh;
 
         // on range le gradient (delta) de ce neurone : il sert à l'étape 3 et à la mise à jour des poids
@@ -367,8 +371,8 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couc
         int next_layer_length = nb_neurones_par_couches[couche + 1];
         
         for (int neurone = 0; neurone < current_layer_length; neurone++){
-            // dLoss/dh : la sortie h de ce neurone caché part vers tous les neurones de la couche suivante.
-            // dSomme_suivante/dh = poids, donc on additionne (poids * delta_suivant) sur tous ces neurones.
+            // dLoss/dtanh : la sortie tanh de ce neurone caché part vers tous les neurones de la couche suivante.
+            // dSomme_suivante/dtanh = poids, donc on additionne (poids * delta_suivant) sur tous ces neurones.
             double derivee_loss_current_neurone = 0.0;
             for (int next_neurone = 0; next_neurone < next_layer_length; next_neurone++){
                 int poids_index = next_neurone * current_layer_length + neurone;
