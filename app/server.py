@@ -129,9 +129,6 @@ def charger_modele_pmc():
     if resultat != 0:
         raise ValueError("Impossible de charger le modèle PMC.")
 
-    print("Modèle PMC chargé :", chemin)
-    print("Architecture PMC :", dimensions)
-
     return {
         "nb_couches": nb_couches,
         "dimensions": dimensions,
@@ -191,7 +188,7 @@ def charger_modele_rbf(nom):
     if not os.path.isfile(chemin):
         return None
 
-    # Lire la première ligne : K, dimensions et sigma.
+    # Lire la première ligne : K, dimensions et gamma.
     with open(chemin, "r", encoding="utf-8") as fichier:
         ligne = fichier.readline()
 
@@ -202,7 +199,7 @@ def charger_modele_rbf(nom):
 
     k = int(informations[0])
     dimensions = int(informations[1])
-    sigma = float(informations[2])
+    gamma = float(informations[2])
 
     # Créer les tableaux qui recevront les paramètres.
     centroids = np.zeros((k, dimensions), dtype=np.float64)
@@ -211,7 +208,7 @@ def charger_modele_rbf(nom):
     # Variables que la fonction C va remplir.
     k_charge = ctypes.c_int()
     dimensions_charge = ctypes.c_int()
-    sigma_charge = ctypes.c_double()
+    gamma_charge = ctypes.c_double()
 
     # Charger les paramètres enregistrés dans le fichier.
     resultat = lib_rbf.rbf_charger(
@@ -220,7 +217,7 @@ def charger_modele_rbf(nom):
         poids.ctypes.data_as(P_DOUBLE),
         ctypes.byref(k_charge),
         ctypes.byref(dimensions_charge),
-        ctypes.byref(sigma_charge)
+        ctypes.byref(gamma_charge)
     )
 
     if resultat != 0:
@@ -236,7 +233,7 @@ def charger_modele_rbf(nom):
         "poids": poids,
         "k": k,
         "dimensions": dimensions,
-        "sigma": sigma
+        "gamma": gamma
     }
 
     return modele
@@ -270,7 +267,7 @@ def calculer_score(modele, vecteur):
         vecteur.ctypes.data_as(P_DOUBLE),
         k,
         modele["centroids"].ctypes.data_as(P_DOUBLE),
-        modele["sigma"],
+        modele["gamma"],
         dot_proximity_to_centroids.ctypes.data_as(P_DOUBLE)
     )
 

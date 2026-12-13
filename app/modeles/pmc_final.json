@@ -1,0 +1,18 @@
+{
+ "dimensions": [
+  768,
+  8,
+  16,
+  32,
+  3
+ ],
+ "learning_rate": 0.03,
+ "epochs": 90,
+ "meilleure_epoch": 25,
+ "categories": [
+  "metal",
+  "verre",
+  "plastic"
+ ],
+ "entrees": "16 x 16 pixels RVB, valeurs entre -0.5 et 0.5 (pixel / 255 - 0.5)"
+}
