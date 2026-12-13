@@ -57,7 +57,7 @@ def image_vers_vecteur_notebook(chemin):
     """Copie de la fonction image_vers_vecteur du notebook (cellule REGLAGES COMMUNS)."""
     img = Image.open(chemin).convert("RGB")
     img = img.resize((16, 16))
-    array = np.array(img) / 255.0
+    array = np.array(img) / 255.0 - 0.5
     return array.flatten()
 
 
