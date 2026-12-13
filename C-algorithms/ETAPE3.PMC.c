@@ -309,9 +309,7 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couc
         learning_rate <= 0.0){
         return -1;
     }
-
     int output_layer = nb_couches - 1;
-    int output_length = nb_neurones_par_couches[output_layer];
 
     // Étape 1 : allocation des erreurs par couche.
     double **erreurs_by_layer = calloc(nb_couches, sizeof(double *));
@@ -324,25 +322,42 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couc
             goto erreur;
     }
 
-    // Étape 2 : calculer l'erreur de sortie.
-    // Loss = 1/2 * (prediction - cible)^2, avec prediction = tanh(somme).
-    // dLoss/dSomme = (prediction - cible) * (1 - prediction^2).
+    // Étape 2 : calculer le gradient (delta) de chaque neurone de sortie.
+    // Chaîne de calcul d'un neurone : somme --tanh--> prediction --> Loss
+    //   Loss               = 1/2 * (prediction - cible)^2
+    //   dLoss/dPrediction  = (prediction - cible)        (le 1/2 annule le 2 du carré)
+    //   dPrediction/dSomme = 1 - prediction^2            (dérivée de tanh)
+    //   dLoss/dSomme       = dLoss/dPrediction * dPrediction/dSomme   (règle de la chaîne)
     // Cibles dans la plage de tanh : +1 pour la bonne classe, -1 sinon.
-    
-    for (int neurone_index = 0; neurone_index < output_length; neurone_index++) {
+
+    for (int neurone_index = 0; neurone_index < nb_neurones_par_couches[output_layer]; neurone_index++) {
         double cible;
 
         // est-ce que ce neurone est celui de la bonne classe?
-        // si oui, sa cible est +1
-        // sinon, elle est -1
+        // si oui, sa cible est +1. sinon, elle est -1
         if(neurone_index == target_class){
             cible = 1.0;
         } else {
             cible = -1.0;
         }
 
+        // sortie du neurone après tanh (la prédiction), calculée pendant le forward
         double sortie_neurone = neurones_by_layer_array[output_layer][neurone_index];
-        erreurs_by_layer[output_layer][neurone_index] = (sortie_neurone - cible) * (1.0 - sortie_neurone * sortie_neurone);
+
+        // dLoss/dPrediction = 1/2 * 2 * (sortie_neurone - cible)
+        // (si la prédiction bouge un peu, de combien bouge la loss ?)
+        double derivee_loss = 0.5 * 2.0 * (sortie_neurone - cible);
+
+        // dPrediction/dSomme = dérivée de tanh
+        // (si la somme bouge un peu, de combien bouge la prédiction ?)
+        double derivee_tanh = 1.0 - sortie_neurone * sortie_neurone;
+
+        // gradient = dLoss/dSomme (delta), règle de la chaîne
+        //  (si la somme bouge un peu, de combien bouge la loss ?)
+        double gradient = derivee_loss * derivee_tanh;
+
+        // on range le gradient (delta) de ce neurone : il sert à l'étape 3 et à la mise à jour des poids
+        erreurs_by_layer[output_layer][neurone_index] = gradient;
     }
     
     // Étape 3 : propager les erreurs vers les couches cachées.
@@ -350,14 +365,24 @@ int backpropagation_to_every_layer(double **neurones_by_layer_array, int nb_couc
         int current_layer_length = nb_neurones_par_couches[couche];
         int next_layer_length = nb_neurones_par_couches[couche + 1];
         for (int neurone = 0; neurone < current_layer_length; neurone++){
-            double erreur = 0.0;
+            // dLoss/dh : la sortie h de ce neurone caché part vers tous les neurones de la couche suivante.
+            // dSomme_suivante/dh = poids, donc on additionne (poids * delta_suivant) sur tous ces neurones.
+            double derivee_loss = 0.0;
             for (int next_neurone = 0; next_neurone < next_layer_length; next_neurone++){
                 int poids_index = next_neurone * current_layer_length + neurone;
-                erreur += weights[couche][poids_index] * erreurs_by_layer[couche + 1][next_neurone];
+                derivee_loss += weights[couche][poids_index] * erreurs_by_layer[couche + 1][next_neurone];
             }
-            // Multiplier par la dérivée de tanh : 1 - h^2.
+
+            // dh/dSomme = dérivée de tanh
+            // h = sortie du neurone caché (hidden) après tanh, calculée pendant le forward
             double h = neurones_by_layer_array[couche][neurone];
-            erreurs_by_layer[couche][neurone] = erreur * (1.0 - h * h);
+            double derivee_tanh = 1.0 - h * h;
+
+            // gradient = dLoss/dSomme (delta), règle de la chaîne
+            double gradient = derivee_loss * derivee_tanh;
+
+            // on range le gradient (delta) de ce neurone caché : il sert à la couche d'avant et à la mise à jour des poids
+            erreurs_by_layer[couche][neurone] = gradient;
         }
     }
     // Étape 4 : mettre à jour les poids et les biais.
