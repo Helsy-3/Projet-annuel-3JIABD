@@ -225,7 +225,7 @@ def charger_modele_rbf(nom):
 
     print("Fichier testé :", chemin)
     print("Résultat du chargement C :", resultat)
-    print("K, dimensions, sigma :", k_charge.value, dimensions_charge.value, sigma_charge.value)
+    print("K, dimensions, gamma :", k_charge.value, dimensions_charge.value, gamma_charge.value)
 
     # Retourner tous les paramètres du modèle.
     modele = {

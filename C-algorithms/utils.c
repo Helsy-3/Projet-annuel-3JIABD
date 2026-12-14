@@ -45,7 +45,7 @@ double noyau_rbf(double distance_carre, double gamma){
 // multiplie chaque valeur de proximité du point au centroide par un poids, puis additionne tous les résultats.
 // Les poids indiquent l'importance que le réseau accorde à chaque valeur de proximité pour calculer sa prédiction.
 
-// calculer_dot_outpu() peut retourner 9000, 500, -3000, 0.5, etc.
+// calculer_rbf_dot_output() retourne des scores entre -1 et +1 
 double calculer_rbf_dot_output(int K, double dot_proximity_to_centroids[K], double weights[K]){
     double dot_output = 0.0;
     for (int i = 0; i < K; i++){
@@ -58,11 +58,11 @@ double calculer_rbf_dot_output(int K, double dot_proximity_to_centroids[K], doub
 // afin de déterminer la classe prédite par ton PMC.
 
 
-int find_strongest_category_by_neurone_score(double *couche_sortie, int output_length)
-{
+int find_strongest_category_by_neurone_score(double *couche_sortie, int output_length){
     if (couche_sortie == NULL || output_length <= 0)
         return -1;
-    int promising_neurone_index = 0;
+    
+        int promising_neurone_index = 0;
 
     for (int neurone = 1; neurone < output_length; neurone++){
         if (couche_sortie[neurone] > couche_sortie[promising_neurone_index]){

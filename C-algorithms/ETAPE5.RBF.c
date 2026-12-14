@@ -110,6 +110,7 @@ double calculer_gamma(int K, int vector_dimensions, double centroids_array[K][ve
     double sigma = distances_sum / K;
     if (sigma <= 0.0)
         return -1.0;
+        
     // Conversion de Sigma vers Gamma.
     double gamma = 1.0 / (2.0 * sigma * sigma);
     return gamma;
@@ -145,10 +146,10 @@ void recursive_train_weights(int K, int dataset_length, int vector_dimensions, d
 
     for (int epoch = 0; epoch < epochs; epoch++){
 
-        for (int i = 0; i < dataset_length; i++){
+        for (int dot = 0; dot < dataset_length; dot++){
             compute_dot_proximity_to_centroids(
                 vector_dimensions,
-                dataset_array[i],
+                dataset_array[dot],
                 K,
                 centroids_array,
                 gamma,
@@ -161,10 +162,48 @@ void recursive_train_weights(int K, int dataset_length, int vector_dimensions, d
                 weights
             );
 
-            double error = output - target_predictions[i];
+           
+            double prediction_error = output - target_predictions[dot];
+            double Loss = prediction_error * prediction_error; // au carré
+            double derivee_Loss = 2 * prediction_error;
 
             for (int centroid = 0; centroid < K; centroid++){
-                weights[centroid] -= learning_rate * 2.0 * error * dot_proximity_to_centroids[centroid];
+                
+                // Etape 3 : dérivée de output par rapport à ce poids.
+                //
+                //   output est calculé par calculer_rbf_dot_output() (utils.c) :
+                //   output = w0 * p0 + w1 * p1 + w2 * p2 + ...     (w = weights, p = proximité au centroïde)
+                //
+                //   Exemple avec K = 3, et on dérive par rapport à w1 (centroid = 1) :
+                //   output = w0 * p0  +  w1 * p1  +  w2 * p2
+                //
+                //   La dérivée d'une somme = la somme des dérivées de chaque terme :
+                //   d(output)/d(w1) = d(w0 * p0)/d(w1)  +  d(w1 * p1)/d(w1)  +  d(w2 * p2)/d(w1)
+                //
+                //   - w0 * p0 : ne contient pas w1, c'est une constante pour w1 -> dérivée = 0
+                //   - w2 * p2 : ne contient pas w1, c'est une constante pour w1 -> dérivée = 0
+                //   - w1 * p1 : p1 est un nombre fixe (il dépend du point et du centroïde, pas du poids),
+                //               donc c'est comme dériver 5 * x par rapport à x, ce qui donne 5     -> dérivée = p1
+                //
+                //   d(output)/d(w1) = 0 + p1 + 0 = p1
+                //
+                //   Donc pour n'importe quel centroïde : d(output)/d(weights[centroid]) = dot_proximity_to_centroids[centroid]
+                //
+                // Version détaillée (même calcul mathématique, gardée pour l'explication) :
+                //
+                //   double derivee_output_par_rapport_au_poids = dot_proximity_to_centroids[centroid];
+                //
+                //   // gradient : dit dans quel sens et à quel point le poids fait monter la loss.
+                //   double gradient = derivee_Loss * derivee_output_par_rapport_au_poids;
+                //
+                //   // on fait un petit pas dans le sens inverse du gradient pour faire baisser la loss.
+                //   weights[centroid] = weights[centroid] - (learning_rate * gradient);
+                //
+                // On garde l'ancienne écriture ci-dessous : elle multiplie dans l'ordre ((lr * 2) * erreur) * p,
+                // alors que la version détaillée fait lr * ((2 * erreur) * p). En maths c'est pareil, mais les
+                // arrondis des double diffèrent légèrement et, accumulés sur toutes les epochs, ils changent
+                // les résultats (68,94 / 67,39 / 64,07 % avec l'ancienne écriture, 68,26 / 66,03 / 63,20 % avec la nouvelle).
+                weights[centroid] -= learning_rate * 2.0 * prediction_error * dot_proximity_to_centroids[centroid];
             }
         }
 

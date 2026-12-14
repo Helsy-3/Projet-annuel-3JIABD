@@ -22,7 +22,6 @@ NB_ENTREES = TAILLE_IMAGE[0] * TAILLE_IMAGE[1] * 3   # 16 x 16 x 3 couleurs = 76
 
 def image_vers_vecteur(source):
     """source : chemin d'un fichier ou fichier ouvert (par exemple une photo envoyée au serveur).
-    Renvoie un tableau de 768 valeurs entre 0 et 1."""
+    Renvoie un tableau de 768 valeurs entre -0.5 et 0.5."""
     img = Image.open(source).convert("RGB").resize(TAILLE_IMAGE)
     return (np.asarray(img, dtype=np.float64) / 255.0 - 0.5).flatten()
-
