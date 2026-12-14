@@ -1,8 +1,39 @@
 # Projet annuel
 
-# Version finale : mode d'emploi (harmonisation du 09/12/2026)
+# Version finale : mode d'emploi
 
-Cette section décrit la version utilisée par le projet. Les parties plus bas gardent l'historique de nos essais : si elles contredisent cette section, c'est cette section qui compte.
+Cette section décrit la version finale du projet, celle qui est rendue. Les parties plus bas gardent l'historique de nos essais : si elles contredisent cette section, c'est cette section qui compte.
+
+## La configuration finale
+
+On a fixé la configuration une seule fois, avant le rendu, et on ne l'a plus modifiée :
+
+| Élément | Valeur |
+|---|---|
+| Catégories | `metal`, `verre`, `plastic` (766 photos chacune) |
+| Dataset | 2 298 photos : 3 656 photos fusionnées, 22 exclues, puis tirage de 766 par catégorie (graine 42) |
+| Découpage | 1 468 photos d'apprentissage, 368 de validation, 462 de test |
+| Découpage apprentissage / validation | permutation à graine fixe (42), **non stratifiée** |
+| Résolution | 16 × 16 pixels RVB, soit 768 valeurs |
+| Normalisation | pixel / 255 − 0,5 (valeurs entre −0,5 et 0,5) |
+| Graine | 42 (découpage, initialisation, mélange à chaque epoch) |
+| Perceptron | learning rate 0,01 ; 90 epochs |
+| PMC | couches cachées `[8, 16, 32]` ; learning rate 0,03 ; 90 epochs |
+| RBF | K = 100 centres ; gamma = 0,07 ; learning rate 0,02 ; 62 epochs |
+
+On n'a pas fait varier la normalisation seule : elle a changé en même temps que d'autres réglages. On ne peut donc pas attribuer un gain à la normalisation toute seule.
+
+## Résultats définitifs
+
+Résultats du notebook définitif (accuracy : part de bonnes réponses) :
+
+| Modèle | Apprentissage | Validation | Test | Meilleure epoch |
+|---|---|---|---|---|
+| Perceptron | 66,69 % | 53,26 % | 53,68 % | — |
+| PMC `[8, 16, 32]` | 73,64 % | 66,30 % | 61,26 % | 25 |
+| RBF (K = 100, gamma = 0,07) | 68,94 % | **67,39 %** | **64,07 %** | 39 |
+
+Les réglages ont été choisis sur la validation. Le test n'a servi qu'à comparer les modèles à la fin. Il avait déjà été lu lors d'essais techniques antérieurs, donc ses scores restent indicatifs. Tous les résultats viennent d'une seule graine : un écart de un ou deux points n'est pas significatif.
 
 ## Organisation du dépôt
 
@@ -15,16 +46,16 @@ projet.ipynb    notebook : données, perceptron, XOR, PMC, RBF, comparaison fina
 
 ## Le dataset
 
-- Le dataset définitif a été constitué par Auriane (fichier d'origine : 3 040 photos). Il a été nettoyé une seule fois, en dehors du notebook (doublons, formats, équilibrage, découpage) : voir `ressources-perso/preparation_dataset_2026-12-09/` (compte rendu et manifeste).
-- Effectifs finaux : 928 photos par catégorie avant découpage, soit 2 784 au total. `dataset-img/train/` : 742 par catégorie (2 226). `dataset-img/test/` : 186 par catégorie (558).
-- `dataset-img/train/` : les photos d'apprentissage. Le notebook en garde 80 % pour apprendre et 20 % pour la validation (découpage stratifié, graine 42). Ce découpage est fait une fois et sert aux trois modèles.
-- `dataset-img/test/` : l'évaluation finale. On ne choisit jamais un réglage avec le test.
-- Les photos sont redimensionnées en 16 × 16 pixels RVB (768 valeurs), puis divisées par 255 pour être entre 0 et 1. Le notebook ne lit que les formats `.jpg`, `.jpeg`, `.png` et `.webp` : les AVIF ont donc été convertis en PNG avant l'installation.
-- Pour changer de dataset : on remplace le contenu de `train/` et de `test/` (mêmes noms de dossiers), puis on relance le notebook. Le notebook n'a pas besoin d'être modifié.
+- Les photos viennent d'un dataset fusionné. Après fusion, on a 3 656 photos : 2 021 verres, 867 plastiques et 768 métaux. On a exclu 22 photos en double, ce qui donne 3 634 photos.
+- Pour équilibrer les classes, on a tiré au hasard 766 photos par catégorie (graine 42). Le dataset final compte 2 298 photos.
+- `dataset-img/train/` contient 612 photos par catégorie. Le notebook prend 80 % pour apprendre et 20 % pour la validation, sans stratification : chaque catégorie n'est donc pas forcément représentée à la même proportion dans les deux parties. Ce découpage est fait une fois et sert aux trois modèles.
+- `dataset-img/test/` contient 154 photos par catégorie. On ne choisit jamais un réglage avec le test.
+- Les photos sont redimensionnées en 16 × 16 pixels RVB (768 valeurs), puis transformées par pixel / 255 − 0,5. Le notebook ne lit que les formats `.jpg`, `.jpeg`, `.png` et `.webp` : les AVIF ont donc été convertis en PNG avant l'installation.
+- Pour changer de dataset : on remplace le contenu de `train/` et de `test/` (mêmes noms de dossiers), puis on relance le notebook.
 
 ## Compiler les bibliothèques C
 
-Depuis la racine du projet (testé sous Linux) :
+Depuis la racine du projet (testé sous Linux, sans avertissement avec `gcc -Wall`) :
 
 ```
 cd C-algorithms
@@ -37,18 +68,25 @@ cd ..
 
 Pourquoi `ETAPE1.basicPerceptron.c` apparaît dans la commande du XOR : le XOR transformé appelle la fonction `train_basic_perceptron`, qui est écrite dans le fichier de l'étape 1. Sans elle, la bibliothèque du XOR ne se charge pas correctement.
 
-Sur macOS, on n'a pas encore testé. On pense que la même commande avec `clang` à la place de `gcc` fonctionne, mais c'est à vérifier.
+Sur macOS, on n'a pas encore testé. On pense que la même commande avec `clang` à la place de `gcc` fonctionne, mais ce n'est pas vérifié.
 
 ## Lancer le notebook
 
 Depuis la racine du projet, dans l'environnement virtuel (`venv`) :
 
 1. Ouvrir `projet.ipynb` (Jupyter ou VS Code).
-2. Redémarrer le noyau, puis « Run All ». Les réglages se modifient dans les cellules « PARAMETRES » (perceptron, PMC, RBF).
+2. Redémarrer le noyau, puis « Run All ». Les réglages se trouvent dans les cellules « PARAMETRES » (perceptron, PMC, RBF) : ce sont les valeurs de la configuration finale.
 3. Les expériences (learning rate, architectures, K et gamma) produisent des courbes et des tableaux. Les modèles de ces essais restent dans `resultats/` (non versionné).
-4. Pour exporter les modèles retenus vers l'application : dans la dernière cellule, on met `EXPORTER_VERS_APP = True` et on relance la cellule. Les anciens fichiers de `app/modeles/` sont d'abord copiés dans `resultats/`.
+4. L'export vers l'application est désactivé par défaut (`EXPORTER_VERS_APP = False`). Dans la dernière cellule, on peut le mettre à `True` pour écrire les modèles dans `app/modeles/`. Les anciens fichiers de `app/modeles/` sont d'abord copiés dans `resultats/`. Dans la version rendue, on n'a pas relancé cet export : `app/modeles/` contient les modèles déjà entraînés.
 
 ## Lancer l'application
+
+L'application n'entraîne aucun modèle. Elle utilise les modèles préentraînés déjà présents dans `app/modeles/` :
+
+- `pmc_final.txt` et `pmc_final.json` : le PMC `[8, 16, 32]` et sa configuration ;
+- `rbf_metal.txt`, `rbf_verre.txt` et `rbf_plastic.txt` : le RBF, un fichier par catégorie.
+
+Le serveur charge ces fichiers au démarrage grâce aux bibliothèques C, puis répond aux demandes de prédiction.
 
 ```
 python3 app/server.py                                   # terminal 1 : serveur sur http://127.0.0.1:5000
@@ -61,16 +99,20 @@ Pour vérifier que le notebook et le serveur donnent les mêmes résultats :
 python3 app/verifier_coherence.py
 ```
 
-## Ce qui a été retiré le 09/12
+## Ce qui a été retiré
 
 - Les anciens datasets, anciens résultats, fichiers `C-algorithms/pmc_weights.txt` et `C-algorithms/entrainer_pmc`, ainsi que le script de téléchargement et les figures du dataset, sont archivés dans `ressources-perso/archives_2026-12-09_nettoyage_final/`.
 - Les scripts `test_etape*.py`, `test_sous_sur_apprentissage.py`, `app/entrainer_modele.py`, `app/entrainer_modele_rbf.py`, `dataset-img/dataset.py`, `prepare_dataset.py` et `afficher_dataset.py` sont archivés dans `ressources-perso/archives_code/2026-12-09_avant_harmonisation/`. Le notebook et l'application n'en dépendent plus.
-- Le SVM n'est pas dans la version finale.
+- Le SVM n'est pas dans la version finale : il a été commencé, puis abandonné faute de temps après le retrait d'un membre du groupe.
 
 ## Limites connues
 
-- Les résultats des essais techniques du 09/12 ne sont pas définitifs : ils ont été obtenus avant l'installation du dataset final. Les expériences définitives seront relancées avec ce dataset.
+- Le test a été lu lors d'essais techniques antérieurs. Ses scores sont donc indicatifs.
+- Une seule graine : on n'a pas mesuré la variabilité entre graines.
+- Le découpage apprentissage / validation n'est pas stratifié.
 - Le learning rate du perceptron n'a pas d'effet sur les résultats : les poids partent de zéro et tous les pas sont proportionnels au learning rate. La frontière apprise est donc la même. C'est un résultat réel, pas un bug.
+- Sur deux machines (Ubuntu et macOS), le perceptron donne les mêmes résultats, mais le PMC et le RBF diffèrent de 1,08 point sur le test. Les valeurs Ubuntu sont un relevé du groupe, absent du notebook. La cause n'est pas établie.
+- Le test de l'application a porté sur un petit nombre de photos (9 photos avec les modèles définitifs). Il ne permet pas de conclusion statistique.
 
 ---
 
@@ -356,7 +398,7 @@ tanh: ses sorties oscillent entre -1 et 1.
 # Fonction sigmoïde 
 La principale différence entre la fonction tanh (tangente hyperbolique) et la fonction sigmoïde réside dans leur plage de valeurs de sortie et leur centrage sur zéro. 
 
-![hey2](./img-readme/tanh:sigmoïde.png)
+![hey2](./img-readme/tanh:simgoïde.png)
 
 
 

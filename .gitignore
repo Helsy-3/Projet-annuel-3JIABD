@@ -4,36 +4,38 @@ venv/
 __pycache__/
 *.pyc
 
-# Fichiers compiles en C
+# Fichiers compilés en C
 *.so
 *.o
+*.exe
+*.dll
+*.dylib
 
 # Jupyter
 .ipynb_checkpoints/
 
-# Documents personnels / references (local uniquement, pas dans le rendu)
+# Documents personnels
 ressources-perso/
 
 # VSCode
 .vscode/
 
-
-*.exe
-*.dll
-# Secrets (cle API)
+# Secrets
 .env
-
-/source 
-dataset-img/source/
-
-# Dataset Kaggle brut (trop lourd pour git, chacun le telecharge)
 kaggle.json
+
+# Dataset brut
+/source/
+dataset-img/source
+
+# Archive redondante du dataset
+dataset-img.zip
+
+# Fichiers système
 .DS_Store
 
-# Modeles retenus pour l'application : versionnes (pour lancer le serveur sans reentrainer).
-# Les resultats d'experiences du notebook restent locaux.
+# Résultats expérimentaux locaux
 resultats/
 
-dataset-img
-
-app/test
+# Tests locaux de l'application
+app/test/

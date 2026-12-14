@@ -171,7 +171,7 @@ void recursive_train_weights(int K, int dataset_length, int vector_dimensions, d
     }
 }
 
-// Sauvegarde les centroides, le gamma et les poids appris dans un fichier texte, pour les reutiliser plus tard sans avoir a ré-entrainer (meme principe que svm_sauvegarder() dans ETAPE4.svm.c).
+// Sauvegarde les centroides, le gamma et les poids appris dans un fichier texte, pour les reutiliser plus tard sans avoir a ré-entrainer (meme principe que pmc_sauvegarder() dans ETAPE3.PMC.c).
 int rbf_sauvegarder(const char *chemin, double *centroids, double gamma, double *weights, int K, int vector_dimensions)
 {
     FILE *f = fopen(chemin, "w");

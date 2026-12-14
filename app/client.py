@@ -18,7 +18,7 @@ session.trust_env = False
 # --------------------------------------------------
 
 def vecteur_depuis_photo(chemin):
-    """Même prétraitement que le serveur et le notebook : 16 x 16 pixels RVB, valeurs entre 0 et 1."""
+    """Même prétraitement que le serveur et le notebook : 16 x 16 pixels RVB, valeurs entre -0.5 et 0.5 (pixel / 255 - 0.5)."""
     chemin = Path(chemin)
 
     if not chemin.is_file():

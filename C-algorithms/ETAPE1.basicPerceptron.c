@@ -64,7 +64,7 @@ int train_basic_perceptron(double *X,int *Y,int dataset_length,int vector_dimens
 
 
 // Sauvegarde les poids et le biais appris dans un fichier texte, pour les reutiliser plus tard
-// sans avoir a ré-entrainer (meme principe que svm_sauvegarder() dans ETAPE4.svm.c).
+// sans avoir a ré-entrainer (meme principe que rbf_sauvegarder() dans ETAPE5.RBF.c).
 int perceptron_sauvegarder(const char *chemin, double *weights, double bias, int vector_dimensions)
 {
     FILE *f = fopen(chemin, "w");

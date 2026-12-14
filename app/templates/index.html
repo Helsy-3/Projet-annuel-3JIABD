@@ -2,10 +2,11 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>EcoSort</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>EcoSort — Classification des déchets</title>
     <style>
         body {
-            font-family: Arial;
+            font-family: Arial, sans-serif;
             text-align: center;
             background: #f4f7f4;
             padding: 60px 20px;
@@ -15,7 +16,7 @@
             background: white;
             padding: 35px;
             border-radius: 15px;
-            max-width: 400px;
+            max-width: 460px;
             margin: auto;
         }
 
@@ -30,126 +31,156 @@
             padding: 12px 25px;
             border-radius: 8px;
             cursor: pointer;
-            margin-top: 20px;
+            margin: 20px 4px 0;
+        }
+
+        button:disabled {
+            opacity: 0.55;
+            cursor: default;
         }
 
         img {
             max-width: 100%;
-            margin-top: 20px;
+            max-height: 320px;
+            object-fit: contain;
+            margin: 20px auto 0;
         }
 
-        #resultat {
+        .resultats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 12px;
             margin-top: 25px;
-            font-size: 22px;
+        }
+
+        .resultat {
+            background: #f4f7f4;
+            padding: 14px;
+            border-radius: 8px;
+            overflow-wrap: anywhere;
+        }
+
+        .resultat strong {
+            display: block;
+            color: #24834b;
+            margin-bottom: 8px;
+        }
+
+        .classe {
+            font-size: 19px;
             font-weight: bold;
         }
     </style>
 </head>
-
 <body>
-
 <div class="container">
-
     <h1>♻️ EcoSort</h1>
-    <p>Identifie ton déchet grâce à notre IA RBF.</p>
+    <p>Classification des déchets par intelligence artificielle</p>
+    <p>Choisis une image pour identifier ton déchet et comparer les modèles RBF et PMC.</p>
 
-    <input type="file" id="image" accept="image/*">
+    <input type="file" id="image" accept="image/*" aria-label="Choisir une image de déchet">
+    <img id="preview" style="display:none" alt="Aperçu du déchet sélectionné">
 
-    <br>
+    <button id="bouton-rbf" onclick="analyser_rbf()" disabled>Prédire — RBF</button>
+    <button id="bouton-pmc" onclick="analyser_pmc()" disabled>Prédire — PMC</button>
 
-    <img id="preview" style="display:none">
-
-    <br>
-
-    <button onclick="analyser_rbf()">Predire - RBF </button>
-    <button onclick="analyser_pmc()"> Prédire - PMC </button>
-    <div id="resultat"></div>
-
+    <div class="resultats">
+        <div class="resultat">
+            <strong>Résultat RBF</strong>
+            <span id="resultat-rbf" class="classe" aria-live="polite">En attente</span>
+        </div>
+        <div class="resultat">
+            <strong>Résultat PMC</strong>
+            <span id="resultat-pmc" class="classe" aria-live="polite">En attente</span>
+        </div>
+    </div>
 </div>
 
 <script>
+    const champImage = document.getElementById("image");
+    const preview = document.getElementById("preview");
+    const classesFr = {
+        plastic: "Plastique", plastique: "Plastique",
+        glass: "Verre", verre: "Verre",
+        metal: "Métal", métal: "Métal"
+    };
+    let versionImage = 0;
+    let urlPreview = null;
 
-    document.getElementById("image").addEventListener("change", function() {
+    champImage.addEventListener("change", function() {
         const fichier = this.files[0];
+        versionImage++;
+
+        if (urlPreview) {
+            URL.revokeObjectURL(urlPreview);
+            urlPreview = null;
+        }
 
         if (fichier) {
-            const preview = document.getElementById("preview");
-            preview.src = URL.createObjectURL(fichier);
+            urlPreview = URL.createObjectURL(fichier);
+            preview.src = urlPreview;
             preview.style.display = "block";
-            document.getElementById("resultat").innerText = "";
+        } else {
+            preview.removeAttribute("src");
+            preview.style.display = "none";
+        }
+
+        for (const modele of ["rbf", "pmc"]) {
+            document.getElementById("resultat-" + modele).textContent = "En attente";
+            document.getElementById("bouton-" + modele).disabled = !fichier;
         }
     });
 
-    async function analyser_pmc(){
-        const fichier = document.getElementById("image").files[0];
+    async function analyser(modele) {
+        const fichier = champImage.files[0];
+        if (!fichier) return;
 
-        if(!fichier){
-            alert("Choisis une image!");
-            return;
-        }
-
+        const version = versionImage;
+        const affichage = document.getElementById("resultat-" + modele);
+        const bouton = document.getElementById("bouton-" + modele);
         const donnees = new FormData();
         donnees.append("image", fichier);
-        document.getElementById("resultat").innerText = "Analyse en cours...";
 
+        bouton.disabled = true;
+        affichage.textContent = "Analyse en cours…";
 
         try {
-            const reponse = await fetch("/predict-image-pmc", {
+            const reponse = await fetch("/predict-image-" + modele, {
                 method: "POST",
                 body: donnees
             });
-
             const resultat = await reponse.json();
 
             if (!reponse.ok) {
                 throw new Error(resultat.erreur || "Erreur de prédiction");
             }
 
-            document.getElementById("resultat").innerText =
-                "Résultat : " + resultat.classe;
-
-        } catch (erreur) {
-            document.getElementById("resultat").innerText =
-                "Erreur : " + erreur.message;
-        }
-    }
-
-    async function analyser_rbf() {
-
-        const fichier = document.getElementById("image").files[0];
-
-        if (!fichier) {
-            alert("Choisis une image !");
-            return;
-        }
-
-        const donnees = new FormData();
-        donnees.append("image", fichier);
-
-        document.getElementById("resultat").innerText = "Analyse en cours...";
-
-        try {
-            const reponse = await fetch("/predict-image-rbf", {
-                method: "POST",
-                body: donnees
-            });
-
-            const resultat = await reponse.json();
-
-            if (!reponse.ok) {
-                throw new Error(resultat.erreur || "Erreur de prédiction");
+            if (typeof resultat.classe !== "string" || !resultat.classe.trim()) {
+                throw new Error("Classe non retournée");
             }
 
-            document.getElementById("resultat").innerText =
-                "Résultat : " + resultat.classe;
-
+            if (version === versionImage) {
+                const classe = resultat.classe.trim();
+                affichage.textContent = classesFr[classe.toLowerCase()] || classe;
+            }
         } catch (erreur) {
-            document.getElementById("resultat").innerText =
-                "Erreur : " + erreur.message;
+            if (version === versionImage) {
+                affichage.textContent = "Erreur : " + erreur.message;
+            }
+        } finally {
+            if (version === versionImage) {
+                bouton.disabled = false;
+            }
         }
     }
 
+    function analyser_rbf() {
+        return analyser("rbf");
+    }
+
+    function analyser_pmc() {
+        return analyser("pmc");
+    }
 </script>
-
 </body>
 </html>
