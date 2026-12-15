@@ -17,6 +17,7 @@ ressources-perso/
 # VSCode
 .vscode/
 
+/app
 
 *.exe
 *.dll
